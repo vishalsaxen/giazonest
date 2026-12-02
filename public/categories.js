@@ -38,6 +38,8 @@ export const CATEGORIES = {
   "Civil Engineering": ["Structural Engineering", "Geotechnical Engineering", "Transportation Engineering", "Environmental Engineering", "Water Resources Engineering", "Construction Engineering & Management", "Municipal or Urban Engineering", "Coastal and Marine Engineering", "Materials Science and Engineering", "Surveying", "Other"],
   "Paintings": ["Traditional & Indian Art", "Modern & Contemporary Art", "Religious & Spiritual Paintings", "Nature & Landscape Paintings", "Portraits & Figurative Art", "Home & Office Wall Art", "Painting Mediums", "Handmade & Specialty Paintings", "Other"],
   "Doctors": ["General & Primary Care", "Dental Specialists", "Heart & Blood Specialists", "Skin, Hair & Cosmetic Specialists", "Child & Adolescent Care", "Women's Health", "Bone, Joint & Spine Specialists", "Brain & Mental Health", "Digestive System & Liver", "Kidney & Urinary Health", "Eye, Ear, Nose & Throat", "Respiratory & Allergy Care", "Diabetes, Hormones & Metabolism", "Cancer Care", "Rehabilitation & Pain Management", "AYUSH & Alternative Medicine", "Emergency & Critical Care", "Other"],
+  "Flowers": ["Fresh Flowers", "Bouquets & Arrangements", "Wedding & Event Decor", "Pooja Flowers", "Plants", "Artificial Flowers", "Gifting Combos (Flowers with Cake or Chocolates)", "Other"],
+  "Furniture": ["Sofas", "Tables", "TV Units", "Shoe Racks", "Beds", "Mattresses", "Wardrobes", "Dressing Tables", "Dining Sets", "Dining Chairs", "Crockery Units", "Office Chairs", "Study Tables", "Bookshelves", "Computer Desks", "Kids Beds", "Storage", "Garden Chairs", "Swings / Jhoola", "Balcony Sets", "Modular Kitchen", "Made-to-Order Furniture", "Used / Second-hand Furniture", "Other"],
   "Other": ["Miscellaneous Products", "Other"]
 };
 
