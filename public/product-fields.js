@@ -55,15 +55,16 @@ const FIELDS = {
   "Furniture|Modular Kitchen": [material, { key: "layout", label: "Layout", options: ["Straight", "L-shaped", "U-shaped", "Parallel", "Island"] }, { key: "finish", label: "Finish", hint: "e.g. laminate, acrylic" }, { key: "priceBasis", label: "Price is for", options: ["Per sq ft", "Full kitchen", "Starting price"] }, warranty],
   "Furniture|Made-to-Order Furniture": [material, { key: "makes", label: "What we make", hint: "e.g. beds, wardrobes, sofas" }, { key: "leadTime", label: "Time to deliver", hint: "e.g. 2–3 weeks" }, { key: "serviceArea", label: "Areas served", hint: "e.g. Pune, Mumbai" }],
   "Furniture|Used / Second-hand Furniture": [brand, material, size, { key: "age", label: "How old", hint: "e.g. 2 years" }, { key: "usedCondition", label: "Condition", options: ["Like new", "Good", "Fair"] }],
+  "Holidays": [{ key: "destination", label: "Destination(s)", hint: "e.g. Goa, Kerala, Manali" }, { key: "tripDuration", label: "Duration", hint: "e.g. 4 nights / 5 days" }, { key: "includes", label: "What's included", hint: "e.g. hotel, breakfast, cab, sightseeing" }, { key: "travelMode", label: "Travel", options: ["Flight included", "Train included", "Bus / cab included", "Not included"] }, { key: "groupSize", label: "Group size", hint: "e.g. 2 people, up to 40" }, { key: "priceBasis", label: "Price is for", options: ["Per person", "Per couple", "Per family", "Per group"] }, { key: "startsFrom", label: "Starts from (city)", hint: "e.g. Pune" }],
   "Other": [brand, size]
 };
 
 export const fieldsFor = (cat, sub) => FIELDS[`${cat}|${sub}`] || FIELDS[cat] || [brand];
 
-// Services (classes, gyms) count seats or spots instead of items; doctors count appointments.
+// Services (classes, gyms) count seats or spots instead of items; doctors count appointments; holidays count packages.
 const SERVICE = (cat, sub) => (cat === "School & Education" && sub !== "Educational Products") || (cat === "Sports & Fitness" && sub === "Gym Nearby");
-export const stockLabel = (cat, sub) => cat === "Doctors" ? "Appointments available" : SERVICE(cat, sub) ? "Seats available" : "Items in stock";
-export const itemWord = (cat, sub) => cat === "Doctors" ? "appointment" : SERVICE(cat, sub) ? "seat" : "item";
+export const stockLabel = (cat, sub) => cat === "Doctors" ? "Appointments available" : cat === "Holidays" ? "Packages available" : SERVICE(cat, sub) ? "Seats available" : "Items in stock";
+export const itemWord = (cat, sub) => cat === "Doctors" ? "appointment" : cat === "Holidays" ? "package" : SERVICE(cat, sub) ? "seat" : "item";
 
 // Price after discount, and rupee formatting.
 export const sellingPrice = (p) => Math.max(0, (Number(p.price) || 0) - (Number(p.discount) || 0));
