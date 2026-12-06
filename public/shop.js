@@ -302,6 +302,11 @@ function openLinked() {
   }
 }
 
+// A seller can have more than one shop. Shop 1 is listed under the seller's uid, the others under
+// uid~shopId; products of those shops carry the shopId.
+const listingOf = (p) => p.shopId ? `${p.sellerId}~${p.shopId}` : p.sellerId;
+const ownerOf = (listingId) => String(listingId).split("~")[0];
+
 function render() {
   const text = $("#f-text").value.trim().toLowerCase();
   const radius = Number($("#f-radius").value) || Infinity, f = place();
@@ -316,7 +321,7 @@ function render() {
   const items = products
     // A live product's seller is verified. If their listing isn't synced yet, the product
     // still shows, with the seller name saved on it.
-    .map((p) => ({ p, s: byId.get(p.sellerId) || { id: p.sellerId, name: p.sellerName || "GiaZoNest seller" } }))
+    .map((p) => ({ p, s: byId.get(listingOf(p)) || { ...(byId.get(p.sellerId) || {}), id: listingOf(p), name: p.sellerName || "GiaZoNest seller" } }))
     .map(({ p, s }) => ({ p, s, d: away(s) }))
     .filter(({ p, s, d }) =>
       (!catSel.value || p.category === catSel.value) &&
@@ -359,7 +364,7 @@ function render() {
       <div class="result-actions">${guest ? `
         ${guestContact(r)}
         <button type="button" class="btn small" data-login>Sign in to contact</button>` : `
-        ${r.id === auth.currentUser?.uid ? `<span class="chip">Your shop</span>` : `<button type="button" class="btn ghost small" data-rate="${esc(r.id)}">${reviews.some((x) => x.sellerId === r.id && x.uid === auth.currentUser?.uid) ? "Edit my rating" : "Rate"}</button>`}
+        ${ownerOf(r.id) === auth.currentUser?.uid ? `<span class="chip">Your shop</span>` : `<button type="button" class="btn ghost small" data-rate="${esc(r.id)}">${reviews.some((x) => x.sellerId === r.id && x.uid === auth.currentUser?.uid) ? "Edit my rating" : "Rate"}</button>`}
         ${r.whatsapp ? `<a class="btn small" href="${whatsappLink(r)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
         ${r.email ? `<a class="btn ghost small" href="mailto:${esc(r.email)}">Email</a>` : ""}
         ${r.website ? `<a class="btn ghost small" href="${esc(r.website)}" target="_blank" rel="noopener">Website</a>` : ""}
@@ -507,7 +512,7 @@ $("#product-results").addEventListener("click", (e) => {
   if (p) openProduct(p);
 });
 async function openProduct(p) {
-  const s = sellers.find((r) => r.id === p.sellerId) || {};
+  const s = sellers.find((r) => r.id === listingOf(p)) || sellers.find((r) => r.id === p.sellerId) || {};
   viewing = p;
   const word = itemWord(p.category, p.subCategory);
   $("#pv-name").textContent = p.name;
@@ -517,7 +522,7 @@ async function openProduct(p) {
   const labels = Object.fromEntries(fieldsFor(p.category, p.subCategory).map((f) => [f.key, f.label]));
   $("#pv-details").innerHTML = [["Category", [p.subCategory, p.type].filter(Boolean).join(" › ")], ...Object.entries(p.details || {}).map(([k, v]) => [labels[k] || k, v])]
     .filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
-  $("#pv-seller").innerHTML = `Sold by <b>${esc(s.name || p.sellerName)}</b>${s.owner ? ` (${esc(s.owner)})` : ""} · ${ratingText(ratingOf(reviews, p.sellerId))}${s.pin ? ` · Pin ${esc(s.pin)}` : ""}${awayText(s) ? ` · ${awayText(s).replace(/km$/, "km away")}` : ""} · <span class="chip ok">KYC verified</span>`;
+  $("#pv-seller").innerHTML = `Sold by <b>${esc(s.name || p.sellerName)}</b>${s.owner ? ` (${esc(s.owner)})` : ""} · ${ratingText(ratingOf(reviews, s.id || listingOf(p)))}${s.pin ? ` · Pin ${esc(s.pin)}` : ""}${awayText(s) ? ` · ${awayText(s).replace(/km$/, "km away")}` : ""} · <span class="chip ok">KYC verified</span>`;
   $("#pv-actions").innerHTML = guest ? `${guestContact(s)}
     <button type="button" class="btn" data-login>Sign in to buy or contact the seller</button>` : [
     s.whatsapp && p.stock > 0 ? `<a class="btn" href="${whatsappLink(s, `Hi ${s.name}, I'd like to buy ${p.name} (${rupees(sellingPrice(p))}) that I saw on GiaZoNest.`)}" target="_blank" rel="noopener">Buy on WhatsApp</a>` : "",

@@ -34,14 +34,22 @@ service cloud.firestore {
     // Full seller records, including KYC numbers. Sellers who sign up keep
     // theirs at sellers/{their uid}: they can read and edit it, but they
     // can't approve themselves, and verified KYC numbers are locked.
+    // A seller can run more than one shop: shop 1 is in the record's own fields, and up to
+    // 9 more (each with its own name, category and address) are in its `shops` list. The KYC
+    // numbers stay once per seller.
+    function validShops(d) {
+      return !('shops' in d) || (d.shops is list && d.shops.size() <= 9);
+    }
     match /sellers/{id} {
       allow read, write: if isSuperAdmin();
       allow get: if isOwner(id);
       allow create: if isOwner(id)
         && request.resource.data.status == 'Pending KYC'
         && request.resource.data.ownerUid == request.auth.uid
+        && validShops(request.resource.data)
         && !request.resource.data.keys().hasAny(['kycReviewedAt', 'kycReviewedBy', 'kycNote', 'example']);
       allow update: if isOwner(id)
+        && validShops(request.resource.data)
         && !changed().hasAny(['kycReviewedAt', 'kycReviewedBy', 'kycNote', 'ownerUid', 'example'])
         && (request.resource.data.status == resource.data.status
             || (resource.data.status == 'KYC Rejected' && request.resource.data.status == 'Pending KYC'))

@@ -345,3 +345,10 @@ body { padding-bottom: 72px; }
 /* The detected place, e.g. "📍 Pune, Maharashtra 412207" */
 .place-box { padding: 8px 12px; border-radius: 8px; background: var(--soft); border: 1px solid var(--line); font-weight: 600; }
 .place-box.big { font-size: 1.05rem; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
+/* Seller with more than one shop: one tab per shop, then "+ Add another shop" */
+.shop-tabs { margin: 0; }
+.shop-tabs .tab.add { color: var(--brand); border: 1px dashed var(--brand); }
+.shop-tabs .tab.add[aria-selected="true"] { border-style: solid; }
+.shop-tabs .tab small { font-weight: 600; opacity: .75; }
+.shop-form-h { font-size: 1rem; margin: 0; }

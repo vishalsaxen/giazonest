@@ -174,9 +174,13 @@ async function syncPublic() {
     const have = new Map(pub.docs.map((d) => [d.id, stable(d.data())]));
     for (const r of sellers) {
       if (!verified.has(r.id)) continue;
-      const data = shape(r);
-      if (have.get(r.id) !== stable(data)) ops.push((b) => b.set(doc(db, name, r.id), data));
-      have.delete(r.id);
+      // A seller's first shop is listed under their uid; any more shops under uid~shopId,
+      // each with its own name, category and address, and the seller's owner name.
+      for (const [id, s] of shopsOf(r)) {
+        const data = shape(s);
+        if (have.get(id) !== stable(data)) ops.push((b) => b.set(doc(db, name, id), data));
+        have.delete(id);
+      }
     }
     for (const id of have.keys()) ops.push((b) => b.delete(doc(db, name, id)));
   }
@@ -187,6 +191,9 @@ async function syncPublic() {
   await commitAll(ops);
 }
 
+// [listing id, shop record] for each of a seller's shops: shop 1 is the seller record itself.
+const shopsOf = (r) => [[r.id, r], ...(r.shops || []).map((x) => [`${r.id}~${x.id}`, { ...x, owner: r.owner }])];
+const moreShops = (r) => r.shops?.length ? ` · ${r.shops.length} more shop${r.shops.length === 1 ? "" : "s"}: ${r.shops.map((x) => esc(`${x.name} (${x.category})`)).join(", ")}` : "";
 const fieldLabel = (p, key) => fieldsFor(p.category, p.subCategory).find((f) => f.key === key)?.label || key;
 const countProducts = (sellerId) => products.filter((p) => p.sellerId === sellerId).length;
 
@@ -212,7 +219,7 @@ function render() {
   const dist = (d) => anywhere ? "" : fmt(d);
   const rated = (id) => { const x = ratingOf(reviews, id); return x.n ? ` · ${ratingText(x)}` : ""; };
   $("#sellers-list").innerHTML = list(s, sNear, ({ r, d }) =>
-    `<li class="pick"><input type="checkbox" class="pick-box" data-pick="${esc(r.id)}" aria-label="Select ${esc(r.name)}"${sellerPicks.picked.has(r.id) ? " checked" : ""}><button type="button" class="name link-name" data-seller="${esc(r.id)}">${esc(r.name)}</button><span class="chip ${chip[r.status] || "warn"}">${esc(r.status)}</span><span class="meta">${esc(r.category)}${r.subCategory ? " › " + esc(r.subCategory) : ""}${r.type ? " › " + esc(r.type) : ""} · ${placeOf(r)}${countProducts(r.id) ? ` · ${countProducts(r.id)} products` : ""}${rated(r.id)}${r.ownerUid ? " · signed up" : ""}${viaPartner(r)}</span><span class="dist">${dist(d)}</span><span class="row-actions"><button type="button" class="btn ghost small kyc-btn" data-seller="${esc(r.id)}">Review KYC</button></span></li>`);
+    `<li class="pick"><input type="checkbox" class="pick-box" data-pick="${esc(r.id)}" aria-label="Select ${esc(r.name)}"${sellerPicks.picked.has(r.id) ? " checked" : ""}><button type="button" class="name link-name" data-seller="${esc(r.id)}">${esc(r.name)}</button><span class="chip ${chip[r.status] || "warn"}">${esc(r.status)}</span><span class="meta">${esc(r.category)}${r.subCategory ? " › " + esc(r.subCategory) : ""}${r.type ? " › " + esc(r.type) : ""} · ${placeOf(r)}${moreShops(r)}${countProducts(r.id) ? ` · ${countProducts(r.id)} products` : ""}${rated(r.id)}${r.ownerUid ? " · signed up" : ""}${viaPartner(r)}</span><span class="dist">${dist(d)}</span><span class="row-actions"><button type="button" class="btn ghost small kyc-btn" data-seller="${esc(r.id)}">Review KYC</button></span></li>`);
   sellerPicks.sync(sNear.map((x) => x.r.id));
   $("#buyers-list").innerHTML = list(b, bNear, ({ r, d }) =>
     `<li class="pick"><input type="checkbox" class="pick-box" data-pick="${esc(r.id)}" aria-label="Select ${esc(r.name)}"${buyerPicks.picked.has(r.id) ? " checked" : ""}><span class="name">${esc(r.name)}</span><span class="chip ${chip[r.status] || "warn"}">${esc(r.status)}</span><span class="meta">${r.orders || 0} orders · Pin ${esc(r.pin || "not set")}${r.phone ? " · " + esc(r.phone) : ""}</span><span class="dist">${dist(d)}</span></li>`);
@@ -258,7 +265,7 @@ function renderProductReview() {
       ${p.thumb ? `<img src="${p.thumb}" alt="" class="product-thumb">` : `<div class="product-thumb empty-thumb">No photo</div>`}
       <div class="product-main">
         <span class="name">${esc(p.name)}</span>
-        <span class="meta">Seller: ${esc(s.name || p.sellerName || "Unknown")} <span class="chip ${chip[s.status] || "warn"}">${esc(s.status || "No shop")}</span></span>
+        <span class="meta">Seller: ${esc((p.shopId && p.sellerName) || s.name || p.sellerName || "Unknown")} <span class="chip ${chip[s.status] || "warn"}">${esc(s.status || "No shop")}</span></span>
         <span class="price">${rupees(sellingPrice(p))}${p.discount ? ` <s>${rupees(p.price)}</s> <span class="off">${rupees(p.discount)} off</span>` : ""}</span>
         <span class="meta">${esc(p.subCategory || "")}${p.type ? " › " + esc(p.type) : ""} · ${p.stock} ${itemWord(p.category, p.subCategory)}s · ${p.photoCount || 0} photos${p.updatedAt?.toDate ? ` · saved ${p.updatedAt.toDate().toLocaleString("en-IN")}` : ""}</span>
         ${p.description ? `<span class="meta">${esc(p.description)}</span>` : ""}
