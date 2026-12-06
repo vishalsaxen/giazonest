@@ -103,7 +103,20 @@ $("#forgot-form").onsubmit = async (e) => {
 $("#sign-out").onclick = () => signOut(auth);
 
 // ---------- Shop details
+// `shop` is the seller's record at sellers/{uid}. It holds the seller's own details (name, KYC,
+// status) once, plus their first shop in its top-level fields (so sellers from before
+// multi-shop keep working as shop 1). Any more shops are in its `shops` list, each with its own
+// name, category, address and contact. Products carry a shopId for those extra shops.
 let me = null, shop = null, buyer = null, products = [];
+let curId = "main"; // the shop being shown: "main" (shop 1), an extra shop's id, or "new"
+const MAX_SHOPS = 10;
+const SHOP_KEYS = ["name", "category", "subCategory", "type", "pin", "state", "city", "email", "whatsapp", "website", "lat", "lng", "locSource"];
+const pickShop = (r) => Object.fromEntries(SHOP_KEYS.filter((k) => r[k] !== undefined).map((k) => [k, r[k]]));
+const allShops = () => shop ? [{ id: "main", ...pickShop(shop) }, ...(shop.shops || [])] : [];
+const curShop = () => allShops().find((x) => x.id === curId) || null;
+const shopOf = (p) => p.shopId || "main";
+// The ids shoppers' ratings are saved under: the seller's uid for shop 1, uid~shopId for the others.
+const listingIds = () => allShops().map((x) => x.id === "main" ? me.uid : `${me.uid}~${x.id}`);
 const chip = { "Verified": "ok", "Pending KYC": "warn", "Suspended": "bad", "KYC Rejected": "bad" };
 const catSel = $("#sh-cat"), subSel = $("#sh-sub"), typeSel = $("#sh-type");
 Object.keys(CATEGORIES).forEach((c) => catSel.append(opt(c)));
@@ -151,12 +164,66 @@ function showStatus() {
   $("#kyc-help").textContent = locked
     ? "Your KYC details are locked after verification. To change them, contact GiaZoNest."
     : "GiaZoNest checks these before your shop goes live. If you don't have one, tick \"Not available\".";
-  $("#products-panel").hidden = !shop;
+  $("#products-panel").hidden = !shop || curId === "new";
   $("#ratings-panel").hidden = !shop;
+  $("#kyc-shared").hidden = !(allShops().length > 1 || curId === "new");
 }
 
+function renderTabs() {
+  const list = allShops(), tabs = $("#shop-tabs");
+  tabs.hidden = !shop;
+  if (!shop) return;
+  tabs.innerHTML = list.map((x, i) => `<button type="button" class="tab" role="tab" data-shop="${esc(x.id)}" aria-selected="${x.id === curId}">
+      ${esc(x.name || `Shop ${i + 1}`)} <small>${esc(x.category || "")}</small></button>`).join("")
+    + (list.length < MAX_SHOPS ? `<button type="button" class="tab add" role="tab" data-shop="new" aria-selected="${curId === "new"}">+ Add another shop</button>` : "");
+  const i = list.findIndex((x) => x.id === curId);
+  $("#shop-form-h").textContent = curId === "new" ? `New shop (shop ${list.length + 1})`
+    : list.length > 1 ? `Shop ${i + 1} details` : "Shop details";
+  $("#sh-cancel").hidden = curId !== "new";
+  $("#sh-remove").hidden = curId === "main" || curId === "new";
+  $("#sh-save").textContent = curId === "new" ? "Add this shop" : "Save shop details";
+  const cs = curShop();
+  $("#products-title").textContent = cs && list.length > 1 ? `Products in ${cs.name}` : "Products";
+}
+
+function pickTab(id) {
+  if (id === curId) return;
+  curId = id;
+  $("#sh-msg").hidden = true;
+  fillShop();
+  renderTabs();
+  showStatus();
+  renderProducts();
+  if (id === "new") {
+    show($("#sh-msg"), "Fill in this shop's name, category, address and contact. Your KYC details below are already filled in from before, so you don't need to type them again.", "");
+    $("#sh-name").focus();
+  }
+}
+$("#shop-tabs").addEventListener("click", (e) => {
+  const id = e.target.closest("[data-shop]")?.dataset.shop;
+  if (id) pickTab(id);
+});
+$("#sh-cancel").onclick = () => pickTab("main");
+$("#sh-remove").onclick = async () => {
+  const cs = curShop(), m = $("#sh-msg");
+  if (!cs || cs.id === "main") return;
+  const n = products.filter((p) => shopOf(p) === cs.id).length;
+  if (n) return show(m, `${cs.name} still has ${n} product${n === 1 ? "" : "s"}. Delete ${n === 1 ? "it" : "them"} first, then remove the shop.`, "bad");
+  if (!confirm(`Remove ${cs.name}? Your other shops and your KYC details stay as they are.`)) return;
+  try {
+    const ref = doc(db, "sellers", me.uid);
+    await updateDoc(ref, { shops: (shop.shops || []).filter((x) => x.id !== cs.id), updatedAt: serverTimestamp() });
+    shop = (await getDoc(ref)).data();
+    curId = "main";
+    fillShop(); renderTabs(); showStatus(); renderProducts();
+    show($("#sh-msg"), `${cs.name} is removed.`, "ok");
+  } catch (err) { show(m, `Couldn't remove the shop: ${err.message}`, "bad"); }
+};
+
 function fillShop() {
-  const r = shop || {};
+  // A new shop starts blank, except the contact details, which are often the same.
+  const first = shop || {};
+  const r = curId === "new" ? { email: first.email, whatsapp: first.whatsapp, website: first.website } : curShop() || {};
   $("#sh-name").value = r.name || "";
   catSel.value = r.category || "";
   fillSubs(r.subCategory || "", r.type || "");
@@ -166,7 +233,7 @@ function fillShop() {
   $("#sh-email").value = r.email || me.email || "";
   $("#sh-whatsapp").value = r.whatsapp || "";
   $("#sh-website").value = r.website || "";
-  fillKyc("sk-", r.kyc || {});
+  fillKyc("sk-", first.kyc || {});
   $("#sh-buyer").checked = !!buyer;
   // A location the seller detected or placed is shown as saved. Shops saved before the map
   // (or only with a pin code's centre) get their location detected now.
@@ -180,10 +247,10 @@ function fillShop() {
 async function syncBuyer(data) {
   const ref = doc(db, "buyers", me.uid);
   if ($("#sh-buyer").checked && !buyer) {
-    const phone = String(data.whatsapp || "").replace(/\D/g, "").slice(-10);
+    const phone = String(data.whatsapp || shop?.whatsapp || "").replace(/\D/g, "").slice(-10);
     await setDoc(ref, {
-      name: data.owner || data.name, email: me.email, phone: /^[6-9]\d{9}$/.test(phone) ? phone : "",
-      pin: data.pin, lat: data.lat, lng: data.lng,
+      name: data.owner || shop?.name || "", email: me.email, phone: /^[6-9]\d{9}$/.test(phone) ? phone : "",
+      pin: data.pin ?? shop?.pin, lat: data.lat ?? shop?.lat ?? null, lng: data.lng ?? shop?.lng ?? null,
       orders: 0, status: "New", fromSeller: true, createdAt: serverTimestamp()
     });
     buyer = (await getDoc(ref)).data();
@@ -211,10 +278,27 @@ $("#shop-form").onsubmit = async (e) => {
   const picked = shopMap.get();
   const loc = picked || PINS[pin] || null;
   if (!loc) return show(m, "Set your shop's location: tap \"Detect my location\" or tap the map to place the pin.", "bad");
-  const locSource = !picked ? "pin" : picked.source === "saved" ? shop?.locSource || "map" : picked.source;
-  const data = { name, category, subCategory, type: type || null, pin, state, city, ...contact,
-    lat: loc.lat, lng: loc.lng, locSource, owner: me.displayName || "", loginEmail: me.email,
+  const locSource = !picked ? "pin" : picked.source === "saved" ? curShop()?.locSource || "map" : picked.source;
+  const shopData = { name, category, subCategory, type: type || null, pin, state, city, ...contact,
+    lat: loc.lat, lng: loc.lng, locSource };
+  // The seller's own details, kept once for all their shops.
+  const data = { owner: me.displayName || "", loginEmail: me.email,
     alsoBuyer: $("#sh-buyer").checked, updatedAt: serverTimestamp() };
+  let newId = null;
+  if (!shop || curId === "main") Object.assign(data, shopData);
+  else {
+    const shops = [...(shop.shops || [])];
+    if (curId === "new") {
+      if (allShops().length >= MAX_SHOPS) return show(m, `You can have up to ${MAX_SHOPS} shops.`, "bad");
+      newId = "s" + Date.now().toString(36);
+      shops.push({ id: newId, ...shopData });
+    } else {
+      const i = shops.findIndex((x) => x.id === curId);
+      if (i < 0) return show(m, "This shop was removed. Reload the page.", "bad");
+      shops[i] = { id: curId, ...shopData };
+    }
+    data.shops = shops;
+  }
   if (shop?.termsVersion !== TERMS_VERSION) Object.assign(data, { termsVersion: TERMS_VERSION, termsAcceptedAt: serverTimestamp() });
   const locked = shop && (shop.status === "Verified" || shop.status === "Suspended");
   if (!locked) {
@@ -229,10 +313,18 @@ $("#shop-form").onsubmit = async (e) => {
     const ref = doc(db, "sellers", me.uid);
     if (shop) await updateDoc(ref, data);
     else await setDoc(ref, { ...data, status: "Pending KYC", ownerUid: me.uid, createdAt: serverTimestamp() });
+    const first = !shop;
     shop = (await getDoc(ref)).data();
+    if (newId) curId = newId;
     if (!locked) fillKyc("sk-", shop.kyc || {});
+    renderTabs();
     showStatus();
-    show(m, "Saved.", "ok");
+    renderProducts();
+    show(m, newId ? `${name} is added. Now add its products below.` : "Saved.", "ok");
+    if (first) {
+      await loadProducts().catch(() => {});
+      loadReviews().catch(() => {});
+    }
   } catch (err) { $("#sh-save").disabled = false; return show(m, `Couldn't save: ${err.message}`, "bad"); }
   const wasBuyer = !!buyer;
   try {
@@ -248,12 +340,14 @@ $("#shop-form").onsubmit = async (e) => {
 
 // ---------- Ratings from shoppers
 async function loadReviews() {
-  const snap = await getDocs(query(collection(db, "reviews"), where("sellerId", "==", me.uid)));
+  const names = new Map(allShops().map((x, i) => [listingIds()[i], x.name]));
+  const snap = await getDocs(query(collection(db, "reviews"), where("sellerId", "in", [...names.keys()])));
+  const many = names.size > 1;
   const list = snap.docs.map((d) => d.data()).sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
   $("#rating-count").textContent = list.length;
-  $("#rating-avg").textContent = list.length ? ratingText(ratingOf(list, me.uid)) : "";
+  $("#rating-avg").textContent = list.length ? ratingText(ratingOf(list.map((x) => ({ ...x, sellerId: me.uid })), me.uid)) : "";
   $("#rating-list").innerHTML = list.length ? list.map((x) => `<li>
-      <span class="stars-static" aria-label="${x.stars} out of 5">${starString(x.stars)}</span> <b>${esc(x.name || "Shopper")}</b>
+      <span class="stars-static" aria-label="${x.stars} out of 5">${starString(x.stars)}</span> <b>${esc(x.name || "Shopper")}</b>${many ? ` <span class="hint">for ${esc(names.get(x.sellerId) || "")}</span>` : ""}
       ${x.text ? `<p>${esc(x.text)}</p>` : ""}
     </li>`).join("") : `<li class="empty">No ratings yet. Shoppers can rate you once your shop is verified.</li>`;
 }
@@ -277,12 +371,13 @@ async function loadProducts() {
 }
 
 function renderProducts() {
-  $("#product-count").textContent = products.length;
-  const waiting = products.some((p) => reviewOf(p) !== "Approved");
-  $("#products-note").textContent = !products.length ? "No products yet. Add your first one with photos, price and stock."
+  const mine = products.filter((p) => shopOf(p) === curId);
+  $("#product-count").textContent = mine.length;
+  const waiting = mine.some((p) => reviewOf(p) !== "Approved");
+  $("#products-note").textContent = !mine.length ? "No products yet. Add your first one with photos, price and stock."
     : (waiting ? "GiaZoNest checks every new or edited product. Shoppers can't see items marked KYC Pending until they're approved. " : "")
       + "Tap \"Sold 1\" when you sell an item, so your stock stays right.";
-  $("#product-list").innerHTML = products.map((p) => {
+  $("#product-list").innerHTML = mine.map((p) => {
     const sp = sellingPrice(p), word = itemWord(p.category, p.subCategory);
     return `<li class="product">
       ${p.thumb ? `<img src="${p.thumb}" alt="" class="product-thumb">` : `<div class="product-thumb empty-thumb">No photo</div>`}
@@ -320,20 +415,21 @@ $("#product-list").addEventListener("click", async (e) => {
 // Product dialog
 const pd = $("#product-dialog");
 const pSub = $("#pd-sub"), pType = $("#pd-type");
-let editing = null, photos = []; // photos: data URLs, first is the cover
+// photos: data URLs, first is the cover. pShop: the shop the product is in.
+let editing = null, photos = [], pShop = null;
 
 function fillProductTypes(value = "") {
-  const types = typesOf(shop.category, pSub.value);
+  const types = typesOf(pShop.category, pSub.value);
   pType.replaceChildren(opt("", "Select type"), ...types.map((x) => opt(x)));
   pType.value = value;
   $("#pd-type-label").hidden = !types.length;
 }
 function fillProductFields(details = {}) {
-  const fields = fieldsFor(shop.category, pSub.value);
+  const fields = fieldsFor(pShop.category, pSub.value);
   $("#pd-fields").innerHTML = fields.map((f) => f.options
     ? `<label for="pf-${f.key}">${esc(f.label)}<select id="pf-${f.key}" data-field="${f.key}"><option value="">Choose</option>${f.options.map((o) => `<option${details[f.key] === o ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`
     : `<label for="pf-${f.key}">${esc(f.label)}<input id="pf-${f.key}" type="text" maxlength="${f.maxlength || 80}"${f.format ? ` data-format="${f.format}" inputmode="numeric"` : ""} data-field="${f.key}" placeholder="${esc(f.hint || "")}" value="${esc(details[f.key] || "")}"></label>`).join("");
-  $("#pd-stock-label").textContent = stockLabel(shop.category, pSub.value);
+  $("#pd-stock-label").textContent = stockLabel(pShop.category, pSub.value);
 }
 pSub.onchange = () => { fillProductTypes(); fillProductFields(readFields()); };
 const readFields = () => Object.fromEntries([...document.querySelectorAll("#pd-fields [data-field]")]
@@ -374,14 +470,15 @@ $("#pd-photos").onchange = async (e) => {
 
 async function openProduct(p = null) {
   editing = p;
+  pShop = allShops().find((x) => x.id === (p ? shopOf(p) : curId)) || allShops()[0];
   photos = [];
   $("#product-form").reset();
   $("#pd-msg").hidden = true;
   $("#pd-title").textContent = p ? `Edit ${p.name}` : "Add a product";
   $("#pd-delete").hidden = !p;
-  pSub.replaceChildren(opt("", "Select sub-category"), ...subsOf(shop.category).map((x) => opt(x)));
-  pSub.value = p?.subCategory || shop.subCategory || "";
-  fillProductTypes(p?.type || (pSub.value === shop.subCategory ? shop.type || "" : ""));
+  pSub.replaceChildren(opt("", "Select sub-category"), ...subsOf(pShop.category).map((x) => opt(x)));
+  pSub.value = p?.subCategory || pShop.subCategory || "";
+  fillProductTypes(p?.type || (pSub.value === pShop.subCategory ? pShop.type || "" : ""));
   fillProductFields(p?.details || {});
   $("#pd-name").value = p?.name || "";
   $("#pd-desc").value = p?.description || "";
@@ -418,25 +515,27 @@ $("#product-form").onsubmit = async (e) => {
   const price = Number($("#pd-price").value), discount = Number($("#pd-discount").value || 0), stock = Number($("#pd-stock").value);
   if (!name) return show(m, "Enter the product name.", "bad");
   if (!subCategory) return show(m, "Choose a sub-category.", "bad");
-  if (typesOf(shop.category, subCategory).length && !type) return show(m, "Choose a type.", "bad");
+  if (typesOf(pShop.category, subCategory).length && !type) return show(m, "Choose a type.", "bad");
   if ($("#pd-price").value === "" || !(price >= 0)) return show(m, "Enter the price in rupees.", "bad");
   if (!(discount >= 0) || discount > price) return show(m, "Discount can't be more than the price.", "bad");
-  if ($("#pd-stock").value === "" || !Number.isInteger(stock) || stock < 0) return show(m, `Enter how many ${itemWord(shop.category, subCategory)}s you have, as a whole number.`, "bad");
+  if ($("#pd-stock").value === "" || !Number.isInteger(stock) || stock < 0) return show(m, `Enter how many ${itemWord(pShop.category, subCategory)}s you have, as a whole number.`, "bad");
   const details = readFields();
-  const badField = fieldsFor(shop.category, subCategory).find((f) => f.pattern && details[f.key] && !f.pattern.test(details[f.key]));
+  const badField = fieldsFor(pShop.category, subCategory).find((f) => f.pattern && details[f.key] && !f.pattern.test(details[f.key]));
   if (badField) return show(m, badField.error, "bad");
   $("#pd-save").disabled = true;
   show(m, "Saving…", "");
   try {
     const ref = editing ? doc(db, "products", editing.id) : doc(collection(db, "products"));
     const data = {
-      sellerId: me.uid, sellerName: shop.name, name, category: shop.category, subCategory, type: type || null,
+      sellerId: me.uid, sellerName: pShop.name, name, category: pShop.category, subCategory, type: type || null,
       details, description: $("#pd-desc").value.trim(),
       price: Math.round(price * 100) / 100, discount: Math.round(discount * 100) / 100, stock,
       photoCount: photos.length, thumb: photos[0] ? await thumb(photos[0]) : null,
       // Every save goes back to GiaZoNest for review and stays hidden from shoppers until approved.
       review: "Pending", live: false, updatedAt: serverTimestamp()
     };
+    // Products of a seller's second, third... shop say which shop they're in.
+    if (pShop.id !== "main") data.shopId = pShop.id;
     // Once GiaZoNest has verified the seller's KYC, changing only the photos (or stock)
     // of an approved product keeps it approved and live, with no second review.
     const photosOnly = editing && shop.status === "Verified" && reviewOf(editing) === "Approved"
@@ -499,7 +598,9 @@ async function enter(user) {
     updateDoc(doc(db, "sellers", user.uid), { termsVersion: TERMS_VERSION, termsAcceptedAt: serverTimestamp() })
       .then(() => (shop.termsVersion = TERMS_VERSION)).catch(() => {});
   }
+  curId = "main";
   fillShop();
+  renderTabs();
   showStatus();
   if (shop) {
     await loadProducts().catch((err) => ($("#products-note").textContent = `Couldn't load products: ${err.message}`));
@@ -518,5 +619,5 @@ onAuthStateChanged(auth, (user) => {
     return;
   }
   if (user) { if (me?.uid !== user.uid) enter(user); }
-  else { me = null; shop = null; buyer = null; $("#seller-view").hidden = true; $("#auth-view").hidden = false; step("step-signin"); }
+  else { me = null; shop = null; buyer = null; products = []; curId = "main"; $("#seller-view").hidden = true; $("#auth-view").hidden = false; step("step-signin"); }
 });

@@ -128,10 +128,13 @@
 
     <section class="panel" aria-labelledby="shop-h">
       <div class="panel-head">
-        <h2 id="shop-h">Your shop</h2>
+        <h2 id="shop-h">Your shops</h2>
         <span class="chip" id="shop-status"></span>
       </div>
+      <p class="hint" id="shops-help">Selling in more than one category, like flowers and mobiles? Add each business as its own shop. Your PAN and other KYC details stay the same for all of them.</p>
+      <nav class="tabs shop-tabs" id="shop-tabs" role="tablist" aria-label="Your shops" hidden></nav>
       <form id="shop-form" class="stack" novalidate>
+        <h3 class="shop-form-h" id="shop-form-h">Shop details</h3>
         <div class="kyc-grid">
           <label for="sh-name" style="grid-column:1/-1">Shop name *
             <input id="sh-name" type="text" maxlength="80" required>
@@ -171,7 +174,7 @@
         </div>
 
         <fieldset class="kyc-box" id="kyc-box">
-          <legend>KYC details</legend>
+          <legend>Your KYC details <span class="hint" id="kyc-shared" hidden>same for all your shops</span></legend>
           <p class="hint" id="kyc-help">GiaZoNest checks these before your shop goes live. If you don't have one, tick "Not available".</p>
           <div class="kyc-grid">
             <div class="kyc-field">
@@ -209,14 +212,18 @@
         <div id="sh-msg" class="msg" hidden></div>
         <div class="row">
           <span class="hint">* required</span>
-          <button class="btn" type="submit" id="sh-save">Save shop details</button>
+          <div class="row" style="gap:8px;margin-left:auto">
+            <button type="button" class="btn ghost danger" id="sh-remove" hidden>Remove this shop</button>
+            <button type="button" class="btn ghost" id="sh-cancel" hidden>Cancel</button>
+            <button class="btn" type="submit" id="sh-save">Save shop details</button>
+          </div>
         </div>
       </form>
     </section>
 
     <section class="panel" id="products-panel" aria-labelledby="products-h" hidden>
       <div class="panel-head">
-        <h2 id="products-h">Products <span class="count" id="product-count">0</span></h2>
+        <h2 id="products-h"><span id="products-title">Products</span> <span class="count" id="product-count">0</span></h2>
         <button class="btn small" type="button" id="add-product">+ Add product</button>
       </div>
       <p class="hint" id="products-note"></p>
