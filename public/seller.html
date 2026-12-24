@@ -230,6 +230,44 @@
       <ul class="products" id="product-list"></ul>
     </section>
 
+    <section class="panel" id="brochure-panel" aria-labelledby="eb-h" hidden>
+      <div class="panel-head">
+        <h2 id="eb-h">e-Brochure <span class="chip premium">Premium</span></h2>
+        <span class="chip" id="eb-status" hidden></span>
+      </div>
+      <div id="eb-ask" class="stack" style="gap:10px">
+        <p style="margin:0"><b>Are you a premium customer and want to create an e-Brochure?</b></p>
+        <p class="hint" style="margin:0">An e-Brochure is a flip book that shoppers page through like an eBook, here and in Comparezo's Sellers Catalog. Add 1 to 10 big photos (7 × 5 inches, landscape), each with a description, price and discount. Premium sellers pay <b>₹500 per month in total</b> (the ₹200 seller fee plus ₹300 for premium) by UPI to <b>pallavishal28-1@okicici</b>. GiaZoNest approves each e-Brochure before shoppers see it.</p>
+        <div class="row" style="justify-content:flex-start;gap:8px">
+          <button type="button" class="btn" id="eb-yes">Yes, create my e-Brochure</button>
+          <button type="button" class="btn ghost" id="eb-no">No, not now</button>
+        </div>
+      </div>
+      <p class="hint" id="eb-later" hidden>No problem. <button type="button" class="link" id="eb-again">Create an e-Brochure</button> any time.</p>
+      <form id="eb-form" class="stack" novalidate hidden>
+        <label for="eb-title">e-Brochure title *
+          <input id="eb-title" type="text" maxlength="80" placeholder="e.g. Diwali collection 2026" required>
+        </label>
+        <div class="row">
+          <span style="font-weight:600;font-size:.88rem">Pages <span class="hint" id="eb-count">0 of 10</span></span>
+          <label class="btn ghost small" for="eb-photos" id="eb-photo-btn">+ Add big photos
+            <input id="eb-photos" type="file" accept="image/*" multiple hidden>
+          </label>
+        </div>
+        <p class="hint" style="margin:0">Each photo becomes one page, sized 7 × 5 inches (landscape). Landscape photos fill the page; other shapes are fitted in with white edges.</p>
+        <ul class="eb-pages" id="eb-pages"></ul>
+        <div id="eb-msg" class="msg" hidden></div>
+        <div class="row">
+          <button type="button" class="btn ghost danger" id="eb-delete" hidden>Delete e-Brochure</button>
+          <div class="row" style="gap:8px;margin-left:auto;flex-wrap:wrap">
+            <button type="button" class="btn ghost" id="eb-preview">📖 Preview flip book</button>
+            <button type="submit" class="btn" id="eb-save">Send to GiaZoNest for approval</button>
+          </div>
+        </div>
+        <p class="hint" id="eb-link" hidden></p>
+      </form>
+    </section>
+
     <section class="panel" id="ratings-panel" aria-labelledby="ratings-h" hidden>
       <div class="panel-head">
         <h2 id="ratings-h">Ratings and feedback <span class="count" id="rating-count">0</span></h2>

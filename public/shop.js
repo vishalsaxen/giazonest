@@ -306,6 +306,8 @@ function openLinked() {
 // uid~shopId; products of those shops carry the shopId.
 const listingOf = (p) => p.shopId ? `${p.sellerId}~${p.shopId}` : p.sellerId;
 const ownerOf = (listingId) => String(listingId).split("~")[0];
+let brochureIds = new Set();
+const brochureBtn = (r) => brochureIds.has(r.id) ? `<a class="btn ghost small" href="brochure.html?b=${encodeURIComponent(r.id)}">📖 e-Brochure</a>` : "";
 
 function render() {
   const text = $("#f-text").value.trim().toLowerCase();
@@ -361,7 +363,7 @@ function render() {
         <span class="meta">${[r.city, stateOf(r)].filter(Boolean).map(esc).join(", ")}${r.city || stateOf(r) ? " · " : ""}Pin ${esc(r.pin)}${awayText(r) ? " · " + awayText(r).replace(/km$/, "km away") : ""} · <span class="chip ok">KYC verified</span></span>
         <span class="meta rating">${ratingText(ratingOf(reviews, r.id))}</span>
       </div>
-      <div class="result-actions">${guest ? `
+      <div class="result-actions">${brochureBtn(r)}${guest ? `
         ${guestContact(r)}
         <button type="button" class="btn small" data-login>Sign in to contact</button>` : `
         ${ownerOf(r.id) === auth.currentUser?.uid ? `<span class="chip">Your shop</span>` : `<button type="button" class="btn ghost small" data-rate="${esc(r.id)}">${reviews.some((x) => x.sellerId === r.id && x.uid === auth.currentUser?.uid) ? "Edit my rating" : "Rate"}</button>`}
@@ -409,6 +411,9 @@ async function loadShop() {
     const [pub, prods] = await Promise.all([getDocs(collection(db, asGuest ? "sellerListings" : "publicSellers")),
       getDocs(query(collection(db, "products"), where("live", "==", true)))]);
     const revs = await getDocs(collection(db, "reviews")).catch(() => ({ docs: [] }));
+    // Shops with an approved premium e-Brochure get a button to open it.
+    const ebs = await getDocs(query(collection(db, "brochures"), where("live", "==", true))).catch(() => ({ docs: [] }));
+    brochureIds = new Set(ebs.docs.map((d) => d.id));
     if (n !== loads) return;
     reviews = revs.docs.map((d) => ({ id: d.id, ...d.data() }));
     sellers = pub.docs.map((d) => ({ id: d.id, ...d.data() }));

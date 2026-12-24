@@ -185,6 +185,50 @@ service cloud.firestore {
       allow update: if signedIn() && resource.data.sellerId == request.auth.uid && validPhoto();
       allow delete: if signedIn() && resource.data.sellerId == request.auth.uid;
     }
+    // Premium e-Brochures: a flip book of 1 to 10 big photos (7 x 5 inches), each with a
+    // description, price and discount. One per shop, at brochures/{listing id}: the seller's uid
+    // for shop 1, uid~shopId for their other shops. Every save waits for the super admin to
+    // approve it; anyone can read an approved one whose seller is verified (live), which is how
+    // the shop and Comparezo's Sellers Catalog show it.
+    function validBrochure(bid) {
+      let b = request.resource.data;
+      return b.sellerId == request.auth.uid
+        && (bid == request.auth.uid || bid.matches(request.auth.uid + '~[A-Za-z0-9]+'))
+        && b.title is string && b.title.size() > 0 && b.title.size() <= 80
+        && b.pages is list && b.pages.size() >= 1 && b.pages.size() <= 10
+        && b.pageCount == b.pages.size()
+        && b.review == 'Pending' && b.live == false;
+    }
+    match /brochures/{bid} {
+      allow read, write: if isSuperAdmin();
+      allow read: if resource.data.live == true;
+      allow read: if signedIn() && resource.data.sellerId == request.auth.uid;
+      allow create: if signedIn() && validBrochure(bid)
+        && !request.resource.data.keys().hasAny(['reviewedAt', 'reviewedBy', 'reviewNote']);
+      allow update: if signedIn() && resource.data.sellerId == request.auth.uid && validBrochure(bid)
+        && !changed().hasAny(['reviewedAt', 'reviewedBy', 'reviewNote']);
+      allow delete: if signedIn() && resource.data.sellerId == request.auth.uid;
+    }
+    // e-Brochure photos, one per document at brochurePages/{brochure id}_{n}. A seller can write
+    // them only while their brochure is waiting for review (each save sends it back for review).
+    match /brochurePages/{iid} {
+      allow read: if isSuperAdmin()
+        || (signedIn() && resource.data.sellerId == request.auth.uid)
+        || get(/databases/$(database)/documents/brochures/$(resource.data.brochureId)).data.live == true;
+      allow write: if isSuperAdmin();
+      function validPage() {
+        let p = request.resource.data;
+        let b = getAfter(/databases/$(database)/documents/brochures/$(p.brochureId)).data;
+        return p.sellerId == request.auth.uid
+          && p.n is int && p.n >= 0 && p.n < 10
+          && iid == p.brochureId + '_' + string(p.n)
+          && p.data is string && p.data.size() < 400000
+          && b.sellerId == request.auth.uid && b.review == 'Pending';
+      }
+      allow create: if signedIn() && validPage();
+      allow update: if signedIn() && resource.data.sellerId == request.auth.uid && validPage();
+      allow delete: if signedIn() && resource.data.sellerId == request.auth.uid;
+    }
     // User ID -> email, so shoppers can sign in with their user ID.
     match /usernames/{name} {
       allow get: if true;

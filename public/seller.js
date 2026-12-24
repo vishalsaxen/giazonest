@@ -15,7 +15,8 @@ import { CATEGORIES, subsOf, typesOf } from "./categories.js?v=dev";
 import { checkContact } from "./contacts.js?v=dev";
 import { checkKyc, readKyc, fillKyc, wireKycSkips } from "./kyc.js?v=dev";
 import { fieldsFor, stockLabel, itemWord, sellingPrice, rupees, reviewOf } from "./product-fields.js?v=dev";
-import { shrink, thumb } from "./photos.js?v=dev";
+import { shrink, thumb, shrinkPage } from "./photos.js?v=dev";
+import { openFlipbook } from "./flipbook.js?v=dev";
 import { shareControls, wireShare } from "./share-link.js?v=dev";
 import { fillStates, autofillFromPin, stateFromPin } from "./places.js?v=dev";
 import { termsGate, wireTermsLink, TERMS_VERSION } from "./terms.js?v=dev";
@@ -324,6 +325,7 @@ $("#shop-form").onsubmit = async (e) => {
     if (first) {
       await loadProducts().catch(() => {});
       loadReviews().catch(() => {});
+      loadBrochures().catch(() => {});
     }
   } catch (err) { $("#sh-save").disabled = false; return show(m, `Couldn't save: ${err.message}`, "bad"); }
   const wasBuyer = !!buyer;
@@ -371,6 +373,7 @@ async function loadProducts() {
 }
 
 function renderProducts() {
+  renderBrochure();
   const mine = products.filter((p) => shopOf(p) === curId);
   $("#product-count").textContent = mine.length;
   const waiting = mine.some((p) => reviewOf(p) !== "Approved");
@@ -582,6 +585,163 @@ $("#pd-delete").onclick = async () => {
   } catch (err) { show($("#pd-msg"), `Couldn't delete: ${err.message}`, "bad"); }
 };
 
+// ---------- Premium e-Brochure (a flip book of 1 to 10 big photos, one per shop)
+// brochures/{listing id} holds the title and each page's description, price and discount;
+// brochurePages/{listing id}_{n} holds page n's photo. Every save waits for GiaZoNest's approval.
+const MAX_PAGES = 10;
+let brochures = new Map(), ebPages = [], ebFor = null, ebOpen = false;
+const ebId = () => curId === "main" ? me.uid : `${me.uid}~${curId}`;
+const ebChip = { Pending: ["warn", "Waiting for approval"], Approved: ["ok", "Live"], Rejected: ["bad", "Not approved"] };
+const brochureUrl = (id) => new URL(`brochure.html?b=${encodeURIComponent(id)}`, location.href).href;
+
+async function loadBrochures() {
+  const snap = await getDocs(query(collection(db, "brochures"), where("sellerId", "==", me.uid)));
+  brochures = new Map(snap.docs.map((d) => [d.id, d.data()]));
+  ebFor = null;
+  renderBrochure();
+}
+
+function renderBrochure() {
+  const panel = $("#brochure-panel");
+  panel.hidden = !shop || curId === "new";
+  if (panel.hidden) return;
+  const id = ebId(), b = brochures.get(id);
+  if (ebFor !== id) {
+    // Another shop's tab, or freshly loaded: start from what's saved for this shop.
+    ebFor = id;
+    ebOpen = !!b;
+    ebPages = (b?.pages || []).map((x, n) => ({ ...x, src: null, n0: n }));
+    $("#eb-title").value = b?.title || curShop()?.name || "";
+    $("#eb-msg").hidden = true;
+    if (b) loadBrochurePhotos(id);
+  }
+  $("#eb-ask").hidden = ebOpen;
+  $("#eb-later").hidden = true;
+  $("#eb-form").hidden = !ebOpen;
+  $("#eb-delete").hidden = !b;
+  const st = $("#eb-status");
+  st.hidden = !b;
+  if (b) {
+    const [k, t] = b.review === "Approved" && !b.live ? ["warn", "Approved, live once KYC is verified"] : ebChip[b.review] || ebChip.Pending;
+    st.className = `chip ${k}`; st.textContent = t;
+  }
+  const note = b?.review === "Rejected" ? `GiaZoNest didn't approve this e-Brochure${b.reviewNote ? `: ${b.reviewNote}` : "."} Change it and send it again.` : "";
+  if (note && $("#eb-msg").hidden) show($("#eb-msg"), note, "bad");
+  const link = $("#eb-link");
+  link.hidden = !b?.live;
+  if (b?.live) link.innerHTML = `Your e-Brochure is live: <a href="${esc(brochureUrl(id))}" target="_blank" rel="noopener">${esc(brochureUrl(id))}</a> <button type="button" class="link" id="eb-copy">Copy link</button>`;
+  renderPages();
+}
+
+async function loadBrochurePhotos(id) {
+  try {
+    const snap = await getDocs(query(collection(db, "brochurePages"), where("sellerId", "==", me.uid), where("brochureId", "==", id)));
+    if (ebFor !== id) return;
+    snap.docs.map((d) => d.data()).forEach((x) => { const pg = ebPages.find((p) => p.n0 === x.n); if (pg && !pg.src) pg.src = x.data; });
+    renderPages();
+  } catch (err) { show($("#eb-msg"), `Couldn't load the photos: ${err.message}`, "bad"); }
+}
+
+function renderPages() {
+  $("#eb-count").textContent = `${ebPages.length} of ${MAX_PAGES}`;
+  $("#eb-photo-btn").hidden = ebPages.length >= MAX_PAGES;
+  $("#eb-pages").innerHTML = ebPages.length ? ebPages.map((p, i) => `<li class="eb-page" data-page="${i}">
+      ${p.src ? `<img src="${p.src}" alt="Page ${i + 1}">` : `<div class="product-thumb empty-thumb" style="width:100%;height:auto;aspect-ratio:7/5">Loading…</div>`}
+      <div class="stack">
+        <b>Page ${i + 1}</b>
+        <label>Description
+          <textarea rows="2" maxlength="300" data-k="desc" placeholder="What it is, sizes, colours, anything special">${esc(p.desc || "")}</textarea>
+        </label>
+        <div class="kyc-grid">
+          <label>Price (₹)<input type="number" inputmode="decimal" min="0" step="0.01" data-k="price" value="${p.price ?? ""}" placeholder="999"></label>
+          <label>Discount (₹)<input type="number" inputmode="decimal" min="0" step="0.01" data-k="discount" value="${p.discount || ""}" placeholder="100"></label>
+        </div>
+        <div class="eb-tools">
+          <button type="button" class="btn ghost small" data-move="-1"${i ? "" : " disabled"}>↑ Move up</button>
+          <button type="button" class="btn ghost small" data-move="1"${i < ebPages.length - 1 ? "" : " disabled"}>↓ Move down</button>
+          <button type="button" class="btn ghost small danger" data-drop>Remove page</button>
+        </div>
+      </div>
+    </li>`).join("") : `<li class="empty">No pages yet. Tap "+ Add big photos" to choose 1 to 10 photos.</li>`;
+}
+$("#eb-yes").onclick = () => { ebOpen = true; renderBrochure(); $("#eb-title").focus(); };
+$("#eb-no").onclick = () => { $("#eb-ask").hidden = true; $("#eb-later").hidden = false; };
+$("#eb-again").onclick = () => { ebOpen = true; renderBrochure(); };
+$("#eb-pages").addEventListener("input", (e) => {
+  const k = e.target.dataset.k, i = Number(e.target.closest("[data-page]")?.dataset.page);
+  if (k && ebPages[i]) ebPages[i][k] = k === "desc" ? e.target.value : e.target.value === "" ? null : Number(e.target.value);
+});
+$("#eb-pages").addEventListener("click", (e) => {
+  const li = e.target.closest("[data-page]"); if (!li) return;
+  const i = Number(li.dataset.page), mv = e.target.closest("[data-move]")?.dataset.move;
+  if (e.target.closest("[data-drop]")) ebPages.splice(i, 1);
+  else if (mv) { const j = i + Number(mv); [ebPages[i], ebPages[j]] = [ebPages[j], ebPages[i]]; }
+  else return;
+  renderPages();
+});
+$("#eb-photos").onchange = async (e) => {
+  const files = [...e.target.files].slice(0, MAX_PAGES - ebPages.length), m = $("#eb-msg");
+  if (e.target.files.length > files.length) show(m, `An e-Brochure has up to ${MAX_PAGES} pages. The extra photos were skipped.`, "");
+  for (const f of files) {
+    try { ebPages.push({ src: await shrinkPage(f), n0: null, desc: "", price: null, discount: null }); renderPages(); }
+    catch (err) { show(m, err.message, "bad"); }
+  }
+  e.target.value = "";
+};
+$("#eb-form").addEventListener("click", (e) => {
+  if (e.target.id !== "eb-copy") return;
+  navigator.clipboard?.writeText(brochureUrl(ebId())).then(() => (e.target.textContent = "Copied"));
+});
+const ebData = () => ({ title: $("#eb-title").value.trim(), shopName: curShop()?.name || "",
+  pages: ebPages.map((p) => ({ desc: String(p.desc || "").trim(), price: p.price ?? null, discount: p.discount || 0 })) });
+$("#eb-preview").onclick = () => {
+  if (!ebPages.length) return show($("#eb-msg"), "Add at least one photo to see the flip book.", "bad");
+  openFlipbook(ebData(), ebPages.map((p) => p.src));
+};
+
+$("#eb-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const m = $("#eb-msg"), d = ebData(), id = ebId(), had = brochures.get(id);
+  if (!d.title) return show(m, "Give your e-Brochure a title.", "bad");
+  if (!ebPages.length) return show(m, "Add at least one photo (up to 10).", "bad");
+  if (ebPages.some((p) => !p.src)) return show(m, "The photos are still loading. Try again in a moment.", "bad");
+  for (const [i, p] of d.pages.entries()) {
+    if (!p.desc) return show(m, `Write a description for page ${i + 1}.`, "bad");
+    if (p.price == null || !(p.price >= 0)) return show(m, `Enter the price for page ${i + 1}.`, "bad");
+    if (!(p.discount >= 0) || p.discount > p.price) return show(m, `On page ${i + 1}, the discount can't be more than the price.`, "bad");
+    p.price = Math.round(p.price * 100) / 100; p.discount = Math.round(p.discount * 100) / 100;
+  }
+  $("#eb-save").disabled = true;
+  show(m, "Saving your e-Brochure…", "");
+  try {
+    const ref = doc(db, "brochures", id);
+    const data = { ...d, sellerId: me.uid, shopId: curId === "main" ? null : curId, pageCount: d.pages.length,
+      cover: await thumb(ebPages[0].src, 480), premium: true, review: "Pending", live: false, updatedAt: serverTimestamp() };
+    const batch = writeBatch(db);
+    if (had) batch.update(ref, data); else batch.set(ref, { ...data, createdAt: serverTimestamp() });
+    // Only photos that are new or moved are uploaded again; pages past the end are removed.
+    ebPages.forEach((p, n) => { if (p.n0 !== n) batch.set(doc(db, "brochurePages", `${id}_${n}`), { brochureId: id, sellerId: me.uid, n, data: p.src }); });
+    for (let n = ebPages.length; n < (had?.pageCount || 0); n++) batch.delete(doc(db, "brochurePages", `${id}_${n}`));
+    await batch.commit();
+    await loadBrochures();
+    show($("#eb-msg"), "Sent. GiaZoNest will check your e-Brochure and your ₹500 premium payment, then shoppers can flip through it.", "ok");
+  } catch (err) { show(m, `Couldn't save: ${err.message}`, "bad"); }
+  finally { $("#eb-save").disabled = false; }
+};
+
+$("#eb-delete").onclick = async () => {
+  const id = ebId(), b = brochures.get(id);
+  if (!b || !confirm("Delete this e-Brochure? Shoppers won't see it any more. This can't be undone.")) return;
+  try {
+    const batch = writeBatch(db);
+    for (let n = 0; n < Math.max(b.pageCount || 0, MAX_PAGES); n++) batch.delete(doc(db, "brochurePages", `${id}_${n}`));
+    batch.delete(doc(db, "brochures", id));
+    await batch.commit();
+    await loadBrochures();
+    ebOpen = false; renderBrochure();
+  } catch (err) { show($("#eb-msg"), `Couldn't delete: ${err.message}`, "bad"); }
+};
+
 // ---------- Session
 async function enter(user) {
   me = user;
@@ -608,6 +768,7 @@ async function enter(user) {
   if (shop) {
     await loadProducts().catch((err) => ($("#products-note").textContent = `Couldn't load products: ${err.message}`));
     loadReviews().catch(() => ($("#rating-list").innerHTML = `<li class="empty">Couldn't load ratings.</li>`));
+    loadBrochures().catch((err) => show($("#eb-msg"), `Couldn't load your e-Brochure: ${err.message}`, "bad"));
   }
 }
 
@@ -622,5 +783,5 @@ onAuthStateChanged(auth, (user) => {
     return;
   }
   if (user) { if (me?.uid !== user.uid) enter(user); }
-  else { me = null; shop = null; buyer = null; products = []; curId = "main"; $("#seller-view").hidden = true; $("#auth-view").hidden = false; step("step-signin"); }
+  else { me = null; shop = null; buyer = null; products = []; brochures = new Map(); ebFor = null; curId = "main"; $("#seller-view").hidden = true; $("#auth-view").hidden = false; step("step-signin"); }
 });

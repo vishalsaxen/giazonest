@@ -104,6 +104,7 @@
       <button type="button" class="tab" role="tab" id="tab-btn-kyc" data-tab="kyc" aria-controls="tab-kyc" aria-selected="false">KYC list <span class="count" id="kyc-pending-count">0</span></button>
       <button type="button" class="tab" role="tab" id="tab-btn-partners" data-tab="partners" aria-controls="tab-partners" aria-selected="false">Partners KYC <span class="count" id="partner-pending-count">0</span></button>
       <button type="button" class="tab" role="tab" id="tab-btn-products" data-tab="products" aria-controls="tab-products" aria-selected="false">Product review <span class="count" id="product-pending-count">0</span></button>
+      <button type="button" class="tab" role="tab" id="tab-btn-brochures" data-tab="brochures" aria-controls="tab-brochures" aria-selected="false">e-Brochures <span class="count" id="brochure-pending-count">0</span></button>
     </nav>
 
     <div id="tab-overview" role="tabpanel" aria-labelledby="tab-btn-overview" class="stack">
@@ -169,6 +170,16 @@
       </div>
       <p class="hint">Sellers see "KYC Pending" on these. Shoppers see a product only after you approve it and while its seller is verified.</p>
       <ul class="products" id="pr-list"></ul>
+    </section>
+
+    <!-- Premium e-Brochures: flip books of 1 to 10 big photos, approved here -->
+    <section id="tab-brochures" class="panel" role="tabpanel" aria-labelledby="tab-btn-brochures" hidden>
+      <div class="panel-head">
+        <h2>e-Brochures waiting for approval <span class="count" id="eb-count">0</span></h2>
+        <span class="hint" id="eb-live-note"></span>
+      </div>
+      <p class="hint">Premium sellers pay ₹500 per month in total (₹200 seller fee plus ₹300 for premium). Approve once they've paid. Shoppers on GiaZoNest and Comparezo's Sellers Catalog see an e-Brochure only after you approve it and while its seller is verified.</p>
+      <ul class="products" id="eb-list"></ul>
     </section>
 
     <!-- KYC list: every seller with state, city and pin code -->

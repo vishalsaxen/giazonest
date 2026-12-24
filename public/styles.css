@@ -352,3 +352,64 @@ body { padding-bottom: 72px; }
 .shop-tabs .tab.add[aria-selected="true"] { border-style: solid; }
 .shop-tabs .tab small { font-weight: 600; opacity: .75; }
 .shop-form-h { font-size: 1rem; margin: 0; }
+
+/* ============ e-Brochure flip book (flipbook.js) ============ */
+.fb { display: flex; flex-direction: column; align-items: center; gap: 12px; outline: none; width: 100%; }
+.fb-stage { perspective: 2200px; padding: 8px 0 14px; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+.fb-book { position: relative; width: var(--pw); height: var(--ph); transition: transform .8s cubic-bezier(.3,.7,.3,1); }
+.fb-book.spread { width: calc(var(--pw) * 2); }
+.fb-book.spread.closed-front { transform: translateX(calc(var(--pw) * -0.5)); }
+.fb-book.spread.closed-back { transform: translateX(calc(var(--pw) * 0.5)); }
+.fb-leaf { position: absolute; top: 0; left: 0; width: var(--pw); height: 100%; transform-origin: left center; transform-style: preserve-3d;
+  transition: transform .9s cubic-bezier(.3,.7,.3,1), opacity .25s .65s; }
+.fb-book.spread .fb-leaf { left: var(--pw); }
+.fb-leaf.flipped { transform: rotateY(-180deg); }
+.fb-book:not(.spread) .fb-leaf.flipped { opacity: 0; pointer-events: none; }
+.fb-book.still, .fb-book.still .fb-leaf { transition: none; }
+.fb-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden;
+  background: #FFFDF8; color: #14201D; border-radius: 2px 10px 10px 2px; box-shadow: 0 10px 30px rgba(10,40,35,.22), 0 2px 6px rgba(10,40,35,.12); }
+.fb-back { transform: rotateY(180deg); border-radius: 10px 2px 2px 10px; }
+/* The spine's shadow, so the pages look bound */
+.fb-front::after, .fb-back::after { content: ""; position: absolute; top: 0; bottom: 0; width: 34px; pointer-events: none; }
+.fb-front::after { left: 0; background: linear-gradient(90deg, rgba(0,0,0,.16), rgba(0,0,0,0)); }
+.fb-back::after { right: 0; background: linear-gradient(270deg, rgba(0,0,0,.16), rgba(0,0,0,0)); }
+.fb-page { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.fb-blank { background: repeating-linear-gradient(0deg, #FFFDF8, #FFFDF8 22px, #F6F1E6 23px); }
+.fb-cover { background: radial-gradient(circle at 30% 20%, #17786A, #0B3F37 75%); color: #fff; align-items: center; justify-content: center; text-align: center; gap: 10px; padding: 22px; }
+.fb-logo { width: 26%; max-width: 110px; border-radius: 14px; }
+.fb-kicker { font-size: .74rem; letter-spacing: .22em; text-transform: uppercase; font-weight: 700; color: #F6B73C; }
+.fb-title { font-family: var(--display); font-size: clamp(1.2rem, calc(var(--pw) / 14), 2rem); line-height: 1.1; color: #fff; }
+.fb-shop { margin: 0; opacity: .85; }
+.fb-cover-photo { width: 78%; aspect-ratio: 7 / 5; object-fit: cover; border-radius: 6px; border: 4px solid #fff; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+.fb-hint { font-size: .78rem; opacity: .8; }
+.fb-item { padding: 5% 5% 3%; gap: 10px; }
+.fb-photo { width: 100%; aspect-ratio: 7 / 5; background: #EFEBE0; border-radius: 4px; overflow: hidden; display: grid; place-items: center; color: #8a8a7a; flex: none; }
+.fb-photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.fb-caption { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 4px; }
+.fb-desc { margin: 0; font-size: clamp(.78rem, calc(var(--pw) / 34), 1rem); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.fb-price { margin: 0; font-size: clamp(.9rem, calc(var(--pw) / 26), 1.25rem); }
+.fb-price b { color: #0F5A4F; font-family: var(--display); }
+.fb-price s { color: #6b7a75; font-size: .8em; }
+.fb-off { color: #18794E; font-weight: 700; font-size: .8em; }
+.fb-folio { position: absolute; bottom: 8px; right: 14px; font-size: .72rem; color: #8a8a7a; }
+.fb-back .fb-folio { right: auto; left: 14px; }
+.fb-controls { display: flex; align-items: center; gap: 14px; }
+.fb-at { font-size: .88rem; color: var(--muted); min-width: 130px; text-align: center; }
+.fb-overlay { z-index: 30; }
+.fb-window { background: var(--surface); border-radius: 14px; padding: 18px; width: min(1120px, 100%); max-height: 96vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.fb-host { width: 100%; }
+
+/* Seller's e-Brochure editor */
+.chip.premium { color: #7A4B00; background: #FBE3B0; }
+.eb-pages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.eb-page { display: grid; grid-template-columns: 210px 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; align-items: start; }
+.eb-page img { width: 100%; aspect-ratio: 7 / 5; object-fit: contain; background: #fff; border-radius: 6px; border: 1px solid var(--line); }
+.eb-page .stack { gap: 8px; }
+.eb-page textarea { width: 100%; }
+.eb-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 620px) { .eb-page { grid-template-columns: 1fr; } }
+.catalog-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.catalog-card { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; box-shadow: var(--shadow); }
+.catalog-card:hover { border-color: var(--brand); }
+.catalog-card img { width: 100%; aspect-ratio: 7 / 5; object-fit: cover; border-radius: 8px; background: var(--soft); }
+.catalog-card .name { font-weight: 700; }

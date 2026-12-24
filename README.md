@@ -55,6 +55,10 @@ Shopper profiles are saved in `buyers/{uid}`, so they appear in the admin Buyers
 
 Ratings live in `reviews/{sellerId}_{shopperUid}`, one per shopper per seller. Shoppers can rate only verified sellers and can edit or delete their own rating; the admin can remove any rating from the seller's Review KYC window.
 
+## Premium e-Brochures
+
+Premium sellers (₹500 per month in total: the ₹200 seller fee plus ₹300 for premium) can make an e-Brochure for each shop on the seller page: 1 to 10 big photos, each turned into a 7 × 5 inch landscape page (1400 × 1000 pixels, about 120 to 280 KB) with a description, price and discount. It is saved at `brochures/{listing id}` (the seller's uid for shop 1, `uid~shopId` for other shops), with one photo per document at `brochurePages/{listing id}_{n}`, so it stays on the free Spark plan like product photos. Every save waits in the admin console's **e-Brochures** tab until the super admin approves it; it's `live` while approved and the seller is verified. Anyone can open live ones as a page-turning flip book (`public/flipbook.js`) at `brochure.html?b=<listing id>`, and `brochure.html` lists them all; the shop shows an "e-Brochure" button on those sellers. Comparezo's Sellers Catalog reads live `brochures` and `brochurePages` through the public Firestore REST API, the same way it reads live products.
+
 ## Partners
 
 A partner opens **Partners** (on the login page) and taps **Create a partner account** (email and password). Next they fill in their details: partner type (GiZee), name, date of birth (DD/MM/YYYY), mobile, PAN, Aadhaar and an optional address. The page builds the Partner ID from the first three letters of the name, the last four Aadhaar digits and the sign-up date (DDMMYY), like `RAV-1234-071026`; `partnerIds/{id}` records which partner holds each ID, so a taken ID gets `-2`, `-3` and so on. Only the last four Aadhaar digits are saved.
