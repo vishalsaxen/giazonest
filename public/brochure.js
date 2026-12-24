@@ -13,7 +13,12 @@ if (firebaseConfig.apiKey.startsWith("PASTE")) {
 const db = getFirestore(initializeApp(firebaseConfig, "brochure"));
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const show = (text, kind) => { const m = $("#msg"); m.textContent = text; m.className = "msg " + (kind || ""); m.hidden = false; };
-const id = new URLSearchParams(location.search).get("b");
+const params = new URLSearchParams(location.search), id = params.get("b");
+// ?embed=1: shown inside another site (Comparezo's Sellers Catalog), so only the flip book, and links open a new tab.
+if (params.get("embed") === "1") {
+  document.body.classList.add("embed");
+  document.querySelectorAll("a[href]").forEach((a) => { a.target = "_blank"; a.rel = "noopener"; });
+}
 
 async function showOne() {
   $("#one").hidden = false;

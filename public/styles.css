@@ -413,3 +413,8 @@ body { padding-bottom: 72px; }
 .catalog-card:hover { border-color: var(--brand); }
 .catalog-card img { width: 100%; aspect-ratio: 7 / 5; object-fit: cover; border-radius: 8px; background: var(--soft); }
 .catalog-card .name { font-weight: 700; }
+
+/* brochure.html?embed=1, inside Comparezo */
+body.embed header.top, body.embed #one .panel-head { display: none; }
+body.embed .wrap { padding-top: 4px; }
+body.embed #one { border: 0; box-shadow: none; background: transparent; }
