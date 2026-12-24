@@ -261,11 +261,13 @@ function renderProductReview() {
   $("#pr-count").textContent = waiting.length;
   $("#pr-list").innerHTML = waiting.length ? waiting.map((p) => {
     const s = byId.get(p.sellerId) || {};
+    // A product of a seller's second, third... shop shows that shop's current name.
+    const shopName = p.shopId ? (s.shops || []).find((x) => x.id === p.shopId)?.name : s.name;
     return `<li class="product" data-review="${esc(p.id)}">
       ${p.thumb ? `<img src="${p.thumb}" alt="" class="product-thumb">` : `<div class="product-thumb empty-thumb">No photo</div>`}
       <div class="product-main">
         <span class="name">${esc(p.name)}</span>
-        <span class="meta">Seller: ${esc((p.shopId && p.sellerName) || s.name || p.sellerName || "Unknown")} <span class="chip ${chip[s.status] || "warn"}">${esc(s.status || "No shop")}</span></span>
+        <span class="meta">Seller: ${esc(shopName || p.sellerName || "Unknown")} <span class="chip ${chip[s.status] || "warn"}">${esc(s.status || "No shop")}</span></span>
         <span class="price">${rupees(sellingPrice(p))}${p.discount ? ` <s>${rupees(p.price)}</s> <span class="off">${rupees(p.discount)} off</span>` : ""}</span>
         <span class="meta">${esc(p.subCategory || "")}${p.type ? " › " + esc(p.type) : ""} · ${p.stock} ${itemWord(p.category, p.subCategory)}s · ${p.photoCount || 0} photos${p.updatedAt?.toDate ? ` · saved ${p.updatedAt.toDate().toLocaleString("en-IN")}` : ""}</span>
         ${p.description ? `<span class="meta">${esc(p.description)}</span>` : ""}

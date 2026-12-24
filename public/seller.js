@@ -538,11 +538,14 @@ $("#product-form").onsubmit = async (e) => {
     if (pShop.id !== "main") data.shopId = pShop.id;
     // Once GiaZoNest has verified the seller's KYC, changing only the photos (or stock)
     // of an approved product keeps it approved and live, with no second review.
+    // The shop's name isn't compared: renaming a shop shouldn't send its approved products back
+    // for review. Such a save keeps the name the product already has.
     const photosOnly = editing && shop.status === "Verified" && reviewOf(editing) === "Approved"
-      && ["sellerName", "name", "subCategory", "type", "description", "price", "discount"].every((k) => (editing[k] ?? null) === (data[k] ?? null))
+      && ["category", "name", "subCategory", "type", "description", "price", "discount"].every((k) => (editing[k] ?? null) === (data[k] ?? null))
       && sameDetails(editing.details, details);
     if (photosOnly) {
       delete data.review;
+      if (editing.sellerName !== undefined) data.sellerName = editing.sellerName; else delete data.sellerName;
       data.live = await isLive(editing);
     }
     if (!editing) Object.assign(data, { sold: 0, createdAt: serverTimestamp() });
