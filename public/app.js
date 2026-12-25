@@ -18,6 +18,7 @@ import { ratingOf, ratingText, starString } from "./ratings.js?v=dev";
 import { partnerRows, partnerStats, wirePartnerReview } from "./partner-review.js?v=dev";
 import { pinLocation } from "./location-map.js?v=dev";
 import { shareControls, wireShare } from "./share-link.js?v=dev";
+import { openFlipbook } from "./flipbook.js?v=dev";
 
 const $ = (s) => document.querySelector(s);
 const ADMIN = SUPER_ADMIN_EMAIL.toLowerCase();
@@ -111,7 +112,7 @@ $("#sign-out").onclick = () => signOut(auth);
 
 // ---------- Sellers and buyers
 // No location until the admin types a pin code or uses GPS; until then every record shows.
-let sellers = [], buyers = [], products = [], reviews = [], partners = [], current = { origin: null, label: "", pin: "" };
+let sellers = [], buyers = [], products = [], reviews = [], partners = [], brochures = [], current = { origin: null, label: "", pin: "" };
 const RADIUS = 50; // km counted as "near"
 const chip = { "Verified": "ok", "Active": "ok", "Pending KYC": "warn", "New": "warn", "Suspended": "bad", "Flagged": "bad", "KYC Rejected": "bad" };
 const km = (a, b) => {
@@ -126,13 +127,15 @@ const stat = (n, t) => `<div class="stat"><b>${n.toLocaleString("en-IN")}</b><sp
 async function load() {
   $("#data-note").textContent = "Loading sellers and buyers…";
   try {
-    const [s, b, p, v, pa] = await Promise.all([getDocs(collection(db, "sellers")), getDocs(collection(db, "buyers")), getDocs(collection(db, "products")),
-      getDocs(collection(db, "reviews")).catch(() => null), getDocs(collection(db, "partners")).catch(() => null)]);
+    const [s, b, p, v, pa, eb] = await Promise.all([getDocs(collection(db, "sellers")), getDocs(collection(db, "buyers")), getDocs(collection(db, "products")),
+      getDocs(collection(db, "reviews")).catch(() => null), getDocs(collection(db, "partners")).catch(() => null),
+      getDocs(collection(db, "brochures")).catch(() => null)]);
     sellers = s.docs.map((d) => ({ id: d.id, ...d.data() }));
     buyers = b.docs.map((d) => ({ id: d.id, ...d.data() }));
     products = p.docs.map((d) => ({ id: d.id, ...d.data() }));
     reviews = v ? v.docs.map((d) => ({ id: d.id, ...d.data() })) : [];
     partners = pa ? pa.docs.map((d) => ({ id: d.id, ...d.data() })) : [];
+    brochures = eb ? eb.docs.map((d) => ({ id: d.id, ...d.data() })) : [];
     const hasExamples = [...sellers, ...buyers].some((r) => r.example);
     $("#seed-btn").hidden = !(hasExamples || sellers.length + buyers.length === 0);
     $("#seed-btn").textContent = hasExamples ? "Refresh example data" : "Load example data";
@@ -188,6 +191,11 @@ async function syncPublic() {
     const live = verified.has(p.sellerId) && reviewOf(p) === "Approved";
     if (p.live !== live) { ops.push((b) => b.update(doc(db, "products", p.id), { live })); p.live = live; }
   }
+  // e-Brochures are live like products: approved, and their seller verified.
+  for (const x of brochures) {
+    const live = verified.has(x.sellerId) && x.review === "Approved";
+    if (x.live !== live) { ops.push((b) => b.update(doc(db, "brochures", x.id), { live })); x.live = live; }
+  }
   await commitAll(ops);
 }
 
@@ -227,6 +235,7 @@ function render() {
   renderKycList();
   renderPartners();
   renderProductReview();
+  renderBrochures();
 }
 
 // " · via partner VIS-1234-051026, ₹20 off fee" for sellers a partner enrolled.
@@ -306,6 +315,67 @@ $("#pr-list").addEventListener("click", async (e) => {
   try {
     const seller = sellers.find((r) => r.id === p.sellerId);
     await updateDoc(doc(db, "products", p.id), {
+      review: approve ? "Approved" : "Rejected", reviewNote: approve ? "" : note,
+      live: approve && seller?.status === "Verified",
+      reviewedAt: serverTimestamp(), reviewedBy: auth.currentUser.email
+    });
+    await load();
+  } catch (err) {
+    li.querySelectorAll("button").forEach((b) => (b.disabled = false));
+    show(m, `Couldn't save: ${err.message}`, "bad");
+  }
+});
+
+// ---------- e-Brochures: approve or reject premium sellers' flip books
+function renderBrochures() {
+  const byId = new Map(sellers.map((r) => [r.id, r]));
+  const waiting = brochures.filter((x) => x.review === "Pending")
+    .sort((a, b) => (a.updatedAt?.seconds || 0) - (b.updatedAt?.seconds || 0));
+  const live = brochures.filter((x) => x.live).length;
+  $("#brochure-pending-count").textContent = waiting.length;
+  $("#eb-count").textContent = waiting.length;
+  $("#eb-live-note").textContent = `${live} live`;
+  $("#eb-list").innerHTML = waiting.length ? waiting.map((x) => {
+    const s = byId.get(x.sellerId) || {};
+    const shopName = x.shopId ? (s.shops || []).find((y) => y.id === x.shopId)?.name : s.name;
+    const pages = x.pages || [];
+    return `<li class="product" data-eb="${esc(x.id)}">
+      ${x.cover ? `<img src="${x.cover}" alt="" class="product-thumb" style="aspect-ratio:7/5;object-fit:cover">` : `<div class="product-thumb empty-thumb">No photo</div>`}
+      <div class="product-main">
+        <span class="name">${esc(x.title)}</span>
+        <span class="meta">Seller: ${esc(shopName || x.shopName || "Unknown")}${s.owner ? ` (${esc(s.owner)})` : ""} <span class="chip ${chip[s.status] || "warn"}">${esc(s.status || "No shop")}</span> <span class="chip premium">Premium</span></span>
+        <span class="meta">${pages.length} page${pages.length === 1 ? "" : "s"}${pages.length ? ` · from ${rupees(Math.min(...pages.map(sellingPrice)))}` : ""}${x.updatedAt?.toDate ? ` · saved ${x.updatedAt.toDate().toLocaleString("en-IN")}` : ""}</span>
+        <input type="text" maxlength="300" class="pr-note" placeholder="Reason, if you don't approve it" aria-label="Reason for ${esc(x.title)}">
+        <span class="msg" hidden></span>
+      </div>
+      <div class="product-actions">
+        <button type="button" class="btn ghost small" data-ebr="open">Open flip book</button>
+        <button type="button" class="btn small" data-ebr="approve">Approve</button>
+        <button type="button" class="btn ghost small danger" data-ebr="reject">Reject</button>
+      </div>
+    </li>`;
+  }).join("") : `<li class="empty">Nothing waiting. New or changed e-Brochures from premium sellers show up here.</li>`;
+}
+$("#eb-list").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-ebr]"), li = e.target.closest("[data-eb]");
+  if (!btn || !li) return;
+  const x = brochures.find((y) => y.id === li.dataset.eb), m = li.querySelector(".msg");
+  if (!x) return;
+  if (btn.dataset.ebr === "open") {
+    try {
+      const snap = await getDocs(query(collection(db, "brochurePages"), where("brochureId", "==", x.id)));
+      const imgs = [];
+      snap.docs.forEach((d) => { const v = d.data(); imgs[v.n] = v.data; });
+      openFlipbook(x, imgs);
+    } catch (err) { show(m, `Couldn't load the pages: ${err.message}`, "bad"); }
+    return;
+  }
+  const approve = btn.dataset.ebr === "approve", note = li.querySelector(".pr-note").value.trim();
+  if (!approve && !note) return show(m, "Write a reason so the seller knows what to fix.", "bad");
+  li.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  try {
+    const seller = sellers.find((r) => r.id === x.sellerId);
+    await updateDoc(doc(db, "brochures", x.id), {
       review: approve ? "Approved" : "Rejected", reviewNote: approve ? "" : note,
       live: approve && seller?.status === "Verified",
       reviewedAt: serverTimestamp(), reviewedBy: auth.currentUser.email
@@ -484,6 +554,10 @@ $("#del-yes").onclick = async () => {
       products.filter((p) => p.sellerId === id).forEach((p) => ops.push((b) => b.delete(doc(db, "products", p.id))));
       const imgs = await getDocs(query(collection(db, "productImages"), where("sellerId", "==", id)));
       imgs.docs.forEach((d) => ops.push((b) => b.delete(d.ref)));
+      // and their e-Brochures with the brochure photos.
+      brochures.filter((x) => x.sellerId === id).forEach((x) => ops.push((b) => b.delete(doc(db, "brochures", x.id))));
+      const pages = await getDocs(query(collection(db, "brochurePages"), where("sellerId", "==", id)));
+      pages.docs.forEach((d) => ops.push((b) => b.delete(d.ref)));
     }
     await commitAll(ops);
     picks.picked.clear();

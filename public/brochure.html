@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GiaZoNest e-Brochures</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<meta name="theme-color" content="#0F5A4F">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css?v=dev">
+</head>
+<body>
+<!-- Premium e-Brochures. brochure.html lists every live one; brochure.html?b=<id> opens one as a flip book.
+     Anyone can open it without an account, like window-shopping on the shop. -->
+<main class="wrap stack">
+  <header class="top">
+    <a class="logo" href="shop.html"><img class="logo-img" src="logo.png" alt="GiaZoNest" width="480" height="446"> <span class="badge">e-Brochures</span></a>
+    <a class="btn ghost small" href="shop.html">Go to the shop</a>
+  </header>
+
+  <section class="panel" id="one" hidden>
+    <div class="panel-head">
+      <h1 id="eb-title" style="font-size:1.4rem"></h1>
+      <span class="chip ok">KYC verified</span>
+    </div>
+    <p class="hint" id="eb-sub" style="margin:0"></p>
+    <div id="eb-book"></div>
+    <p class="hint" style="margin:0;text-align:center">Tap the right page or swipe to turn. To contact the seller, <a href="shop.html" id="eb-shop">find them on the GiaZoNest shop</a>.</p>
+  </section>
+
+  <section class="panel" id="all" hidden>
+    <div class="panel-head">
+      <h1 style="font-size:1.4rem">e-Brochures from GiaZoNest sellers <span class="count" id="all-count">0</span></h1>
+    </div>
+    <p class="hint" style="margin:0">Flip through catalogs from KYC-verified sellers.</p>
+    <ul class="catalog-grid" id="all-list"></ul>
+  </section>
+  <div class="msg" id="msg" hidden></div>
+</main>
+
+<div class="overlay" id="setup-dialog" hidden>
+  <div class="dialog">
+    <h2 style="font-size:1.25rem">This page isn't connected yet</h2>
+    <p class="sub">Fill in public/firebase-config.js and reload.</p>
+  </div>
+</div>
+
+<script type="module" src="brochure.js?v=dev"></script>
+<!-- Contact number on every page (WhatsApp) -->
+<a class="wa-contact" href="https://wa.me/919185024383" target="_blank" rel="noopener" aria-label="Chat with GiaZoNest on WhatsApp, +91-9185024383">
+  <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M16.04 3C8.86 3 3.03 8.82 3.03 16c0 2.29.6 4.53 1.74 6.5L3 29l6.68-1.75A12.96 12.96 0 0 0 16.04 29C23.2 29 29 23.18 29 16S23.2 3 16.04 3Zm0 23.8c-1.98 0-3.92-.53-5.61-1.53l-.4-.24-3.97 1.04 1.06-3.86-.26-.4A10.77 10.77 0 0 1 5.2 16c0-5.97 4.86-10.82 10.84-10.82 5.97 0 10.8 4.85 10.8 10.82 0 5.97-4.83 10.8-10.8 10.8Zm5.93-8.09c-.33-.16-1.93-.95-2.23-1.06-.3-.11-.52-.16-.73.17-.22.32-.84 1.05-1.03 1.27-.19.22-.38.24-.7.08-.33-.16-1.38-.51-2.62-1.62-.97-.86-1.62-1.93-1.81-2.25-.19-.33-.02-.5.14-.66.15-.15.33-.38.49-.57.16-.19.22-.33.33-.54.11-.22.05-.41-.03-.57-.08-.16-.73-1.76-1-2.41-.26-.63-.53-.55-.73-.56h-.62c-.22 0-.57.08-.87.41-.3.32-1.14 1.11-1.14 2.71s1.17 3.15 1.33 3.36c.16.22 2.3 3.5 5.56 4.91.78.34 1.39.54 1.86.69.78.25 1.49.21 2.05.13.63-.09 1.93-.79 2.2-1.55.27-.76.27-1.41.19-1.55-.08-.14-.3-.22-.62-.38Z"/></svg>
+  <span>+91-9185024383</span>
+</a>
+</body>
+</html>
