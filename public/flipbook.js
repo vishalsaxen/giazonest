@@ -20,7 +20,8 @@ function pageHtml(page, i, total, b) {
       <h3 class="fb-title">Thank you</h3>
       <p class="fb-shop">${esc(b.shopName || "")}</p>
       <p class="fb-shop">Where selling meets shopping</p>
-      <span class="fb-hint">WhatsApp GiaZoNest: +91-9185024383</span>
+      <span class="fb-hint">WhatsApp: +91-9284524383</span>
+      <span class="fb-hint">Email: gizee@giazonest.com</span>
     </div>`;
   if (page.kind === "blank") return `<div class="fb-page fb-blank"></div>`;
   const p = page.item, sp = sellingPrice(p);
@@ -61,7 +62,9 @@ export function flipbook(host, brochure, images = []) {
     // A leaf is one sheet of paper. In an open book each sheet carries two pages (front and
     // back); on a phone each sheet carries one page, and its back is plain paper.
     const faces = spread ? list : list.flatMap((p) => [p, { kind: "blank" }]);
-    if (faces.length % 2) faces.push({ kind: "blank" });
+    // The back cover must land on the back of the last sheet, so it shows when the book is closed:
+    // with an odd number of faces, a blank page goes just before it.
+    if (faces.length % 2) faces.splice(faces.length - 1, 0, { kind: "blank" });
     const html = (p) => pageHtml(p, p.kind === "item" ? p.n + 1 : 0, total, brochure);
     leaves = [];
     for (let i = 0; i < faces.length; i += 2) leaves.push([faces[i], faces[i + 1]]);
