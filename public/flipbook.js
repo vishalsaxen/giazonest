@@ -85,9 +85,21 @@ export function flipbook(host, brochure, images = []) {
     book.classList.toggle("still", !animate);
     [...book.children].forEach((leaf, i) => {
       const flipped = i < at;
-      leaf.classList.toggle("flipped", flipped);
       // Turned sheets stack on the left, the newest on top; the rest stack on the right.
-      leaf.style.zIndex = flipped ? i + 1 : leaves.length - i;
+      const rest = () => { leaf.style.zIndex = leaf.classList.contains("flipped") ? i + 1 : leaves.length - i; };
+      if (animate && leaf.classList.contains("flipped") !== flipped) {
+        // The sheet being turned stays above both stacks until it lands, so it never slips behind the next page.
+        leaf.style.zIndex = leaves.length + 1;
+        leaf.addEventListener("transitionend", function done(e) {
+          if (e.target !== leaf || e.propertyName !== "transform") return;
+          leaf.removeEventListener("transitionend", done);
+          rest();
+        });
+        leaf.classList.toggle("flipped", flipped);
+      } else {
+        leaf.classList.toggle("flipped", flipped);
+        rest();
+      }
     });
     // An open book with the cover closed sits to the right; at the back cover, to the left.
     book.classList.toggle("closed-front", spread && at === 0);
@@ -98,7 +110,7 @@ export function flipbook(host, brochure, images = []) {
     const n = brochure.pages.length;
     host.querySelector(".fb-at").textContent = at === 0 ? "Cover"
       : at >= last ? "Back cover"
-      : spread ? `Pages ${Math.max(1, at * 2 - 1)}–${Math.min(n, at * 2)} of ${n}`
+      : spread ? (at * 2 - 1 >= n ? `Page ${n} of ${n}` : `Pages ${at * 2 - 1}–${Math.min(n, at * 2)} of ${n}`)
       : `Page ${at} of ${n}`;
     if (!animate) requestAnimationFrame(() => book.classList.remove("still"));
   }
