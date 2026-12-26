@@ -16,6 +16,7 @@ import { ratingOf, ratingText, starString } from "./ratings.js?v=dev";
 import { STATES, stateFromPin } from "./places.js?v=dev";
 import { shortCode, shareControls, wireShare, imgUrl } from "./share-link.js?v=dev";
 import { mapPicker, locationDialog, placeName, fillPlace, pinLocation } from "./location-map.js?v=dev";
+import { swapPrice, DEALS } from "./eswap-view.js?v=dev";
 
 const $ = (s) => document.querySelector(s);
 if (firebaseConfig.apiKey.startsWith("PASTE")) {
@@ -167,6 +168,7 @@ $("#sign-out").onclick = () => signOut(auth);
 
 // ---------- Search
 let me = null, here = null, sellers = [], products = [], reviews = [];
+let swaps = [], kind = ""; // e-Swap items, and which kind of product shows: "" all, "shops" or "swap"
 let guest = true; // window-shopping without an account: no contact details
 const catSel = $("#f-cat"), subSel = $("#f-sub"), typeSel = $("#f-type");
 const opt = (v, label = v) => { const o = document.createElement("option"); o.value = v; o.textContent = label; return o; };
@@ -320,7 +322,7 @@ function render() {
     : inPlace(s, f) && (typed || !liveLocation || radius === Infinity || d <= radius);
   const order = (a, b) => (nearPin ? pinKm(a.s || a.r) - pinKm(b.s || b.r) : a.d - b.d);
   const byId = new Map(sellers.map((r) => [r.id, r]));
-  const items = products
+  const shopItems = kind === "swap" ? [] : products
     // A live product's seller is verified. If their listing isn't synced yet, the product
     // still shows, with the seller name saved on it.
     .map((p) => ({ p, s: byId.get(listingOf(p)) || { ...(byId.get(p.sellerId) || {}), id: listingOf(p), name: p.sellerName || "GiaZoNest seller" } }))
@@ -331,10 +333,28 @@ function render() {
       (!typeSel.value || p.type === typeSel.value) &&
       (!text || [p.name, p.description, p.subCategory, p.type, s.name, ...Object.values(p.details || {})].join(" ").toLowerCase().includes(text)) &&
       shown(s, d))
-    .sort((a, b) => (b.p.stock > 0) - (a.p.stock > 0) || order(a, b) || a.p.name.localeCompare(b.p.name));
+    ;
+  // e-Swap items: people selling or swapping their own things. The item carries its own place.
+  const swapItems = kind === "shops" ? [] : swaps
+    .map((p) => ({ p, s: p, d: away(p), swap: true }))
+    .filter(({ p, d }) =>
+      (!catSel.value || p.category === catSel.value) &&
+      (!subSel.value || p.subCategory === subSel.value) &&
+      !typeSel.value &&
+      (!text || [p.name, p.description, p.subCategory, p.swapFor, "e-swap"].join(" ").toLowerCase().includes(text)) &&
+      shown(p, d));
+  const items = [...shopItems, ...swapItems]
+    .sort((a, b) => (b.swap || b.p.stock > 0) - (a.swap || a.p.stock > 0) || order(a, b) || a.p.name.localeCompare(b.p.name));
   $("#product-count").textContent = items.length;
   $("#product-note").textContent = items.length ? "In stock first, then nearest" : "";
-  $("#product-results").innerHTML = items.length ? items.map(({ p, s, d }) => `
+  $("#product-results").innerHTML = items.length ? items.map(({ p, s, d, swap }) => swap ? `
+    <li class="product-tile"><button type="button" class="product-card" data-swap="${esc(p.id)}">
+      <span class="thumb-wrap">${p.thumb ? `<img src="${p.thumb}" alt="${esc(p.name)}" loading="lazy">` : `<span class="empty-thumb">No photo</span>`}<span class="chip swap swap-tag">e-Swap</span></span>
+      <span class="name">${esc(p.name)}</span>
+      <span class="price">${esc(swapPrice(p))}</span>
+      <span class="meta"><span class="cond">${esc(p.condition)}</span>${p.deal !== "cash" && p.swapFor ? ` Swap for: ${esc(p.swapFor)}` : ""}</span>
+      <span class="meta">Posted by ${esc(p.ownerName || "a GiaZoNest user")}${p.city ? ` · ${esc(p.city)}` : ""}${awayText(p) ? " · " + awayText(p) : ""}</span>
+    </button></li>` : `
     <li class="product-tile"><button type="button" class="product-card" data-product="${esc(p.id)}">
       ${p.thumb ? `<img src="${imgUrl(p)}" data-fallback="${p.thumb}" alt="${esc(p.name)}" loading="lazy">` : `<span class="empty-thumb">No photo</span>`}
       <span class="name">${esc(p.name)}</span>
@@ -413,11 +433,14 @@ async function loadShop() {
     const revs = await getDocs(collection(db, "reviews")).catch(() => ({ docs: [] }));
     // Shops with an approved premium e-Brochure get a button to open it.
     const ebs = await getDocs(query(collection(db, "brochures"), where("live", "==", true))).catch(() => ({ docs: [] }));
+    // Approved e-Swap items, open to everyone.
+    const sw = await getDocs(query(collection(db, "swaps"), where("live", "==", true))).catch(() => ({ docs: [] }));
     brochureIds = new Set(ebs.docs.map((d) => d.id));
     if (n !== loads) return;
     reviews = revs.docs.map((d) => ({ id: d.id, ...d.data() }));
     sellers = pub.docs.map((d) => ({ id: d.id, ...d.data() }));
     products = prods.docs.map((d) => ({ id: d.id, ...d.data() }));
+    swaps = sw.docs.map((d) => ({ id: d.id, ...d.data() }));
   } catch (err) {
     if (n === loads) $("#results").innerHTML = `<li class="empty">Couldn't load sellers: ${esc(err.message)}</li>`;
     return;
@@ -516,6 +539,53 @@ $("#product-results").addEventListener("click", (e) => {
   const p = products.find((x) => x.id === id);
   if (p) openProduct(p);
 });
+// ---------- e-Swap item details
+$("#kind-tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-kind]");
+  if (!b) return;
+  kind = b.dataset.kind;
+  $("#kind-tabs").querySelectorAll("[data-kind]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  render();
+});
+$("#product-results").addEventListener("click", (e) => {
+  const id = e.target.closest("[data-swap]")?.dataset.swap;
+  const x = swaps.find((y) => y.id === id);
+  if (x) openSwap(x);
+});
+async function openSwap(x) {
+  viewing = x;
+  $("#pv-name").textContent = x.name;
+  $("#pv-price").textContent = swapPrice(x);
+  $("#pv-stock").innerHTML = `<span class="chip swap">e-Swap</span> <span class="cond">${esc(x.condition)}</span>`;
+  $("#pv-desc").textContent = x.description || "";
+  $("#pv-details").innerHTML = [["Category", [x.category, x.subCategory].filter(Boolean).join(" › ")], ["Condition", x.condition],
+    ["Deal", DEALS[x.deal]], ["Swap for", x.deal !== "cash" ? x.swapFor : ""]]
+    .filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  $("#pv-seller").innerHTML = `Posted by <b>${esc(x.ownerName || "a GiaZoNest user")}</b> · ${esc([x.city, stateOf(x)].filter(Boolean).join(", "))} · Pin ${esc(x.pin)}${awayText(x) ? ` · about ${awayText(x).replace(/km$/, "km away")}` : ""}`;
+  $("#pv-actions").innerHTML = guest
+    ? `<span class="masked">📞 +91 ••••• •••${hearts}</span> <button type="button" class="btn" data-login>Sign in to contact the owner</button>`
+    : `<span class="hint">Loading contact…</span>`;
+  const photo = $("#pv-photo");
+  photo.hidden = !x.thumb; photo.dataset.fallback = ""; photo.src = x.thumb || ""; photo.alt = x.name;
+  $("#pv-strip").innerHTML = "";
+  pv.hidden = false;
+  $("#pv-close").focus();
+  const [c, snap] = await Promise.all([
+    guest ? null : getDoc(doc(db, "swapContacts", x.id)).catch(() => null),
+    getDocs(query(collection(db, "swapPhotos"), where("swapId", "==", x.id))).catch(() => null)]);
+  if (viewing !== x) return;
+  if (!guest) {
+    const wa = c?.exists() ? c.data().whatsapp : "";
+    const mine = x.ownerUid === auth.currentUser?.uid;
+    $("#pv-actions").innerHTML = mine ? `<span class="chip">Your e-Swap item</span>` : wa
+      ? `<a class="btn" href="${whatsappLink({ whatsapp: wa }, `Hi ${x.ownerName || ""}, I saw your ${x.name} (${swapPrice(x)}) on GiaZoNest e-Swap. Is it still available?`)}" target="_blank" rel="noopener">${x.deal === "swap" ? "Offer a swap on WhatsApp" : "Contact on WhatsApp"}</a>`
+      : `<span class="hint">Couldn't load the owner's contact. Try again in a moment.</span>`;
+  }
+  const srcs = snap ? snap.docs.map((d) => d.data()).sort((a, b) => a.n - b.n).map((p) => p.data) : [];
+  if (srcs[0]) photo.src = srcs[0];
+  $("#pv-strip").innerHTML = srcs.length > 1 ? srcs.map((src, i) => `<li><button type="button" data-src="${src}" data-alt="${src}" aria-label="Photo ${i + 1}"><img src="${src}" alt=""></button></li>`).join("") : "";
+}
+
 async function openProduct(p) {
   const s = sellers.find((r) => r.id === listingOf(p)) || sellers.find((r) => r.id === p.sellerId) || {};
   viewing = p;

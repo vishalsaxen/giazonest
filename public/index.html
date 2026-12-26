@@ -105,6 +105,7 @@
       <button type="button" class="tab" role="tab" id="tab-btn-partners" data-tab="partners" aria-controls="tab-partners" aria-selected="false">Partners KYC <span class="count" id="partner-pending-count">0</span></button>
       <button type="button" class="tab" role="tab" id="tab-btn-products" data-tab="products" aria-controls="tab-products" aria-selected="false">Product review <span class="count" id="product-pending-count">0</span></button>
       <button type="button" class="tab" role="tab" id="tab-btn-brochures" data-tab="brochures" aria-controls="tab-brochures" aria-selected="false">e-Brochures <span class="count" id="brochure-pending-count">0</span></button>
+      <button type="button" class="tab" role="tab" id="tab-btn-swaps" data-tab="swaps" aria-controls="tab-swaps" aria-selected="false">e-Swap <span class="count" id="swap-pending-count">0</span></button>
     </nav>
 
     <div id="tab-overview" role="tabpanel" aria-labelledby="tab-btn-overview" class="stack">
@@ -180,6 +181,16 @@
       </div>
       <p class="hint">Premium sellers pay ₹500 per month in total (₹200 seller fee plus ₹300 for premium). Approve once they've paid. Shoppers on GiaZoNest and Comparezo's Sellers Catalog see an e-Brochure only after you approve it and while its seller is verified.</p>
       <ul class="products" id="eb-list"></ul>
+    </section>
+
+    <!-- e-Swap: items people post to sell for cash or swap, approved here -->
+    <section id="tab-swaps" class="panel" role="tabpanel" aria-labelledby="tab-btn-swaps" hidden>
+      <div class="panel-head">
+        <h2>e-Swap items waiting for approval <span class="count" id="sw-count">0</span></h2>
+        <span class="hint" id="sw-live-note"></span>
+      </div>
+      <p class="hint">Anyone who ticks e-Swap on the Sellers page can post their own things to sell for cash or swap. No shop, KYC or fee. Buyers see an item only after you approve it; any edit comes back here.</p>
+      <ul class="products" id="sw-list"></ul>
     </section>
 
     <!-- KYC list: every seller with state, city and pin code -->

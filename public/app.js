@@ -19,6 +19,7 @@ import { partnerRows, partnerStats, wirePartnerReview } from "./partner-review.j
 import { pinLocation } from "./location-map.js?v=dev";
 import { shareControls, wireShare } from "./share-link.js?v=dev";
 import { openFlipbook } from "./flipbook.js?v=dev";
+import { swapPrice, DEALS } from "./eswap-view.js?v=dev";
 
 const $ = (s) => document.querySelector(s);
 const ADMIN = SUPER_ADMIN_EMAIL.toLowerCase();
@@ -112,7 +113,7 @@ $("#sign-out").onclick = () => signOut(auth);
 
 // ---------- Sellers and buyers
 // No location until the admin types a pin code or uses GPS; until then every record shows.
-let sellers = [], buyers = [], products = [], reviews = [], partners = [], brochures = [], current = { origin: null, label: "", pin: "" };
+let sellers = [], buyers = [], products = [], reviews = [], partners = [], brochures = [], swaps = [], current = { origin: null, label: "", pin: "" };
 const RADIUS = 50; // km counted as "near"
 const chip = { "Verified": "ok", "Active": "ok", "Pending KYC": "warn", "New": "warn", "Suspended": "bad", "Flagged": "bad", "KYC Rejected": "bad" };
 const km = (a, b) => {
@@ -130,6 +131,8 @@ async function load() {
     const [s, b, p, v, pa, eb] = await Promise.all([getDocs(collection(db, "sellers")), getDocs(collection(db, "buyers")), getDocs(collection(db, "products")),
       getDocs(collection(db, "reviews")).catch(() => null), getDocs(collection(db, "partners")).catch(() => null),
       getDocs(collection(db, "brochures")).catch(() => null)]);
+    const sw = await getDocs(collection(db, "swaps")).catch(() => null);
+    swaps = sw ? sw.docs.map((d) => ({ id: d.id, ...d.data() })) : [];
     sellers = s.docs.map((d) => ({ id: d.id, ...d.data() }));
     buyers = b.docs.map((d) => ({ id: d.id, ...d.data() }));
     products = p.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -236,6 +239,7 @@ function render() {
   renderPartners();
   renderProductReview();
   renderBrochures();
+  renderSwaps();
 }
 
 // " · via partner VIS-1234-051026, ₹20 off fee" for sellers a partner enrolled.
@@ -378,6 +382,61 @@ $("#eb-list").addEventListener("click", async (e) => {
     await updateDoc(doc(db, "brochures", x.id), {
       review: approve ? "Approved" : "Rejected", reviewNote: approve ? "" : note,
       live: approve && seller?.status === "Verified",
+      reviewedAt: serverTimestamp(), reviewedBy: auth.currentUser.email
+    });
+    await load();
+  } catch (err) {
+    li.querySelectorAll("button").forEach((b) => (b.disabled = false));
+    show(m, `Couldn't save: ${err.message}`, "bad");
+  }
+});
+
+// ---------- e-Swap: approve or reject items people post to sell or swap (no shop, KYC or fee)
+function renderSwaps() {
+  const waiting = swaps.filter((x) => x.review === "Pending")
+    .sort((a, b) => (a.updatedAt?.seconds || 0) - (b.updatedAt?.seconds || 0));
+  $("#swap-pending-count").textContent = waiting.length;
+  $("#sw-count").textContent = waiting.length;
+  $("#sw-live-note").textContent = `${swaps.filter((x) => x.live).length} live`;
+  $("#sw-list").innerHTML = waiting.length ? waiting.map((x) => `<li class="product" data-sw="${esc(x.id)}">
+      ${x.thumb ? `<img src="${x.thumb}" alt="" class="product-thumb">` : `<div class="product-thumb empty-thumb">No photo</div>`}
+      <div class="product-main">
+        <span class="name">${esc(x.name)} <span class="chip swap">e-Swap</span></span>
+        <span class="meta"><b>${esc(swapPrice(x))}</b> · ${esc(x.condition)} · ${esc(DEALS[x.deal] || "")}${x.deal !== "cash" && x.swapFor ? ` · Swap for: ${esc(x.swapFor)}` : ""}</span>
+        <span class="meta">${esc(x.category)}${x.subCategory ? " › " + esc(x.subCategory) : ""} · Posted by ${esc(x.ownerName || "Unknown")} · ${esc([x.city, x.state].filter(Boolean).join(", "))} · Pin ${esc(x.pin)}${x.updatedAt?.toDate ? ` · saved ${x.updatedAt.toDate().toLocaleString("en-IN")}` : ""}</span>
+        ${x.description ? `<span class="meta">${esc(x.description)}</span>` : ""}
+        <ul class="photo-grid" data-sw-photos hidden></ul>
+        <input type="text" maxlength="300" class="pr-note" placeholder="Reason, if you don't approve it" aria-label="Reason for ${esc(x.name)}">
+        <span class="msg" hidden></span>
+      </div>
+      <div class="product-actions">
+        <button type="button" class="btn ghost small" data-swr="photos">Show photos (${x.photoCount || 0})</button>
+        <button type="button" class="btn small" data-swr="approve">Approve</button>
+        <button type="button" class="btn ghost small danger" data-swr="reject">Reject</button>
+      </div>
+    </li>`).join("") : `<li class="empty">Nothing waiting. New or changed e-Swap items show up here.</li>`;
+}
+$("#sw-list").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-swr]"), li = e.target.closest("[data-sw]");
+  if (!btn || !li) return;
+  const x = swaps.find((y) => y.id === li.dataset.sw), m = li.querySelector(".msg");
+  if (!x) return;
+  if (btn.dataset.swr === "photos") {
+    try {
+      const snap = await getDocs(query(collection(db, "swapPhotos"), where("swapId", "==", x.id)));
+      const box = li.querySelector("[data-sw-photos]");
+      box.innerHTML = snap.docs.map((d) => d.data()).sort((a, b) => a.n - b.n)
+        .map((p) => `<li><a href="${p.data}" target="_blank" rel="noopener"><img src="${p.data}" alt="Photo ${p.n + 1}"></a></li>`).join("");
+      box.hidden = false;
+    } catch (err) { show(m, `Couldn't load the photos: ${err.message}`, "bad"); }
+    return;
+  }
+  const approve = btn.dataset.swr === "approve", note = li.querySelector(".pr-note").value.trim();
+  if (!approve && !note) return show(m, "Write a reason so the owner knows what to fix.", "bad");
+  li.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  try {
+    await updateDoc(doc(db, "swaps", x.id), {
+      review: approve ? "Approved" : "Rejected", reviewNote: approve ? "" : note, live: approve,
       reviewedAt: serverTimestamp(), reviewedBy: auth.currentUser.email
     });
     await load();
