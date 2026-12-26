@@ -21,6 +21,7 @@ import { shareControls, wireShare } from "./share-link.js?v=dev";
 import { fillStates, autofillFromPin, stateFromPin } from "./places.js?v=dev";
 import { termsGate, wireTermsLink, TERMS_VERSION } from "./terms.js?v=dev";
 import { ratingOf, ratingText, starString } from "./ratings.js?v=dev";
+import { openEswap, closeEswap } from "./eswap.js?v=dev";
 
 const $ = (s) => document.querySelector(s);
 if (firebaseConfig.apiKey.startsWith("PASTE")) {
@@ -102,6 +103,21 @@ $("#forgot-form").onsubmit = async (e) => {
   } catch (err) { show(m, authError(err), "bad"); }
 };
 $("#sign-out").onclick = () => signOut(auth);
+
+// ---------- e-Swap: a ticked box opens e-Swap (sell or swap your own things) instead of the
+// seller dashboard. Unticked, everything works as before. Remembered on this device.
+const esCheck = $("#es-check");
+const syncEswapLabels = () => {
+  $("#si-btn").textContent = esCheck.checked ? "Sign in to e-Swap" : "Sign in";
+  $("#su-btn").textContent = esCheck.checked ? "Create account for e-Swap" : "Create account";
+};
+try { esCheck.checked = localStorage.getItem("gz-eswap") === "1"; } catch { /* default unticked */ }
+esCheck.onchange = () => {
+  try { localStorage.setItem("gz-eswap", esCheck.checked ? "1" : "0"); } catch { /* still works for this visit */ }
+  syncEswapLabels();
+};
+syncEswapLabels();
+$("#es-sign-out").onclick = () => signOut(auth);
 
 // ---------- Shop details
 // `shop` is the seller's record at sellers/{uid}. It holds the seller's own details (name, KYC,
@@ -746,6 +762,7 @@ $("#eb-delete").onclick = async () => {
 async function enter(user) {
   me = user;
   $("#auth-view").hidden = true;
+  if (esCheck.checked) return openEswap(db, user);
   $("#seller-view").hidden = false;
   $("#who-name").textContent = user.displayName ? `${user.displayName} · ${user.email}` : user.email;
   try {
@@ -783,5 +800,5 @@ onAuthStateChanged(auth, (user) => {
     return;
   }
   if (user) { if (me?.uid !== user.uid) enter(user); }
-  else { me = null; shop = null; buyer = null; products = []; brochures = new Map(); ebFor = null; curId = "main"; $("#seller-view").hidden = true; $("#auth-view").hidden = false; step("step-signin"); }
+  else { me = null; shop = null; buyer = null; products = []; brochures = new Map(); ebFor = null; curId = "main"; closeEswap(); $("#seller-view").hidden = true; $("#auth-view").hidden = false; step("step-signin"); }
 });

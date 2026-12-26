@@ -418,3 +418,20 @@ body { padding-bottom: 72px; }
 body.embed header.top, body.embed #one .panel-head { display: none; }
 body.embed .wrap { padding-top: 4px; }
 body.embed #one { border: 0; box-shadow: none; background: transparent; }
+
+/* ---- e-Swap: sell or swap your own things (seller page, shop, admin) ---- */
+.btn.eswap { background: var(--accent); color: #1B1300; }
+.btn.eswap:hover { filter: brightness(.95); }
+.chip.swap { background: var(--accent); color: #1B1300; }
+.cond { display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--soft); color: var(--brand); }
+.eswap-check { margin-bottom: 18px; }
+.seg-field { border: 0; padding: 0; margin: 0; }
+.seg-field legend { font-weight: 600; font-size: .88rem; margin-bottom: 6px; padding: 0; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg label { flex-direction: row; align-items: center; gap: 6px; font-weight: 500; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.seg label:has(input:checked) { border-color: var(--brand); background: var(--soft); }
+.product-card .swap-tag { position: absolute; left: 8px; top: 8px; }
+.product-card > span.thumb-wrap { position: relative; display: block; padding: 0; }
+.kind-tabs { display: flex; gap: 8px; margin: 0 0 14px; flex-wrap: wrap; }
+.kind-tabs button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 14px; font-weight: 700; cursor: pointer; color: inherit; font: inherit; font-weight: 700; }
+.kind-tabs button[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }

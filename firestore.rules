@@ -229,6 +229,65 @@ service cloud.firestore {
       allow update: if signedIn() && resource.data.sellerId == request.auth.uid && validPage();
       allow delete: if signedIn() && resource.data.sellerId == request.auth.uid;
     }
+    // e-Swap: anyone with a login can post their own things to sell for cash or swap (like OLX),
+    // with no shop, KYC or fee. Each new or edited item waits ("Pending") until the super admin
+    // approves it; anyone can read an approved one (live), so guests see it on the shop too.
+    // The owner's WhatsApp number is kept apart in swapContacts, for signed-in shoppers only.
+    function validSwap() {
+      let x = request.resource.data;
+      return x.ownerUid == request.auth.uid
+        && x.name is string && x.name.size() > 0 && x.name.size() <= 80
+        && x.condition in ['New', 'Like new', 'Used']
+        && x.deal in ['cash', 'swap', 'both']
+        && (x.deal == 'swap' || (x.price is number && x.price >= 0))
+        && x.swapFor is string && x.swapFor.size() <= 80
+        && (x.deal == 'cash' || x.swapFor.size() > 0)
+        && x.description is string && x.description.size() <= 500
+        && x.pin is string && x.pin.matches('[1-9][0-9]{5}')
+        && x.photoCount is int && x.photoCount >= 1 && x.photoCount <= 10
+        && x.review == 'Pending' && x.live == false;
+    }
+    match /swaps/{sid} {
+      allow read, write: if isSuperAdmin();
+      allow read: if resource.data.live == true;
+      allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn() && validSwap()
+        && !request.resource.data.keys().hasAny(['reviewedAt', 'reviewedBy', 'reviewNote']);
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid && validSwap()
+        && !changed().hasAny(['reviewedAt', 'reviewedBy', 'reviewNote', 'createdAt']);
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+    // The e-Swap owner's WhatsApp number, at swapContacts/{swap id}.
+    match /swapContacts/{sid} {
+      allow read, write: if isSuperAdmin();
+      allow read: if isBuyer() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create, update: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.whatsapp is string && request.resource.data.whatsapp.matches('[6-9][0-9]{9}')
+        && getAfter(/databases/$(database)/documents/swaps/$(sid)).data.ownerUid == request.auth.uid
+        && (resource == null || resource.data.ownerUid == request.auth.uid);
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+    // e-Swap photos, one per document at swapPhotos/{swap id}_{n}. The owner can write them only
+    // while the item is waiting for review (each save sends it back for review).
+    match /swapPhotos/{iid} {
+      allow read: if isSuperAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || get(/databases/$(database)/documents/swaps/$(resource.data.swapId)).data.live == true;
+      allow write: if isSuperAdmin();
+      function validSwapPhoto() {
+        let p = request.resource.data;
+        let x = getAfter(/databases/$(database)/documents/swaps/$(p.swapId)).data;
+        return p.ownerUid == request.auth.uid
+          && p.n is int && p.n >= 0 && p.n < 10
+          && iid == p.swapId + '_' + string(p.n)
+          && p.data is string && p.data.size() < 400000
+          && x.ownerUid == request.auth.uid && x.review == 'Pending';
+      }
+      allow create: if signedIn() && validSwapPhoto();
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid && validSwapPhoto();
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
     // User ID -> email, so shoppers can sign in with their user ID.
     match /usernames/{name} {
       allow get: if true;

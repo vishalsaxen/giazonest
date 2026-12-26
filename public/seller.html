@@ -48,6 +48,10 @@
     </aside>
 
     <section class="auth-main">
+      <div class="also-buyer eswap-check">
+        <label class="agree" for="es-check"><input type="checkbox" id="es-check"> <span><b>e-Swap</b>: I just want to sell or swap my own things</span></label>
+        <p class="hint">Your old stuff is someone’s new deal. Post it on Seller Catalog in minutes: sell for cash or swap for something you need. Leave this unticked to sign in as a normal seller, exactly as before.</p>
+      </div>
       <div id="step-signin" class="stack">
         <div>
           <h2>Seller sign in</h2>
@@ -65,7 +69,7 @@
             <button type="button" class="link" id="go-forgot">Forgot password?</button>
           </div>
           <div id="si-msg" class="msg" hidden></div>
-          <button class="btn" type="submit">Sign in</button>
+          <button class="btn" type="submit" id="si-btn">Sign in</button>
         </form>
       </div>
 
@@ -89,7 +93,7 @@
             <input id="su-confirm" type="password" autocomplete="new-password" required>
           </label>
           <div id="su-msg" class="msg" hidden></div>
-          <button class="btn" type="submit">Create account</button>
+          <button class="btn" type="submit" id="su-btn">Create account</button>
         </form>
       </div>
 
@@ -274,6 +278,112 @@
         <span class="hint" id="rating-avg"></span>
       </div>
       <ul class="reviews" id="rating-list"></ul>
+    </section>
+  </div>
+</main>
+
+<!-- ============ e-SWAP: sell or swap your own things, no shop needed ============ -->
+<main id="eswap-view" class="view" hidden>
+  <div class="wrap">
+    <header class="top">
+      <div class="logo"><img class="logo-img" src="logo.png" alt="GiaZoNest" width="480" height="446"> <span class="badge">e-Swap</span></div>
+      <div class="who">
+        <span class="hint" id="es-who"></span>
+        <button class="btn ghost small" id="es-sign-out">Sign out</button>
+      </div>
+    </header>
+
+    <section class="panel" id="es-list-panel" aria-labelledby="es-list-h">
+      <div class="panel-head">
+        <h2 id="es-list-h">Your e-Swap items <span class="count" id="es-count">0</span></h2>
+        <button class="btn small eswap" type="button" id="es-add">🔁 Post an item</button>
+      </div>
+      <p class="hint">Your old stuff is someone’s new deal. Post it on Seller Catalog in minutes: sell for cash or swap for something you need. GiaZoNest checks each item before buyers see it.</p>
+      <div id="es-note" class="msg" hidden></div>
+      <ul class="products" id="es-list"></ul>
+    </section>
+
+    <section class="panel" id="es-form-panel" aria-labelledby="es-form-h" hidden>
+      <div class="panel-head">
+        <h2 id="es-form-h">Post an item on e-Swap</h2>
+        <span class="chip swap">e-Swap</span>
+      </div>
+      <p class="hint">Buyers on the GiaZoNest shop see it under e-Swap once GiaZoNest approves it, and contact you on WhatsApp.</p>
+      <form id="es-form" class="stack" novalidate>
+        <label for="es-name">What are you selling? *
+          <input id="es-name" type="text" maxlength="80" placeholder="e.g. Hero Sprint cycle, 26 inch" required>
+        </label>
+        <div class="kyc-grid">
+          <label for="es-cat">Category *
+            <select id="es-cat" required><option value="">Select category</option></select>
+          </label>
+          <label for="es-sub">Sub-category *
+            <select id="es-sub" required disabled><option value="">Select a category first</option></select>
+          </label>
+        </div>
+        <fieldset class="seg-field">
+          <legend>Condition *</legend>
+          <div class="seg">
+            <label><input type="radio" name="es-cond" value="New"> New</label>
+            <label><input type="radio" name="es-cond" value="Like new"> Like new</label>
+            <label><input type="radio" name="es-cond" value="Used"> Used</label>
+          </div>
+        </fieldset>
+        <fieldset class="seg-field">
+          <legend>I want to *</legend>
+          <div class="seg">
+            <label><input type="radio" name="es-deal" value="cash"> Sell for cash</label>
+            <label><input type="radio" name="es-deal" value="swap"> Swap only</label>
+            <label><input type="radio" name="es-deal" value="both"> Cash or swap</label>
+          </div>
+        </fieldset>
+        <label for="es-swapfor" id="es-swapfor-label" hidden>Swap for * <span class="hint">what would you take in exchange?</span>
+          <input id="es-swapfor" type="text" maxlength="80" placeholder="e.g. Study table or a smaller kids' cycle">
+        </label>
+        <label for="es-desc">Description
+          <textarea id="es-desc" rows="3" maxlength="500" placeholder="How old it is, what's included, where to pick it up"></textarea>
+        </label>
+        <div class="kyc-grid">
+          <label for="es-price" id="es-price-label">Price (₹) *
+            <input id="es-price" type="number" inputmode="decimal" min="0" step="1" placeholder="4500">
+          </label>
+          <label for="es-whatsapp">WhatsApp number *
+            <input id="es-whatsapp" data-format="mobile" type="tel" inputmode="numeric" placeholder="9876543210" required>
+          </label>
+          <label for="es-pin">Pin code *
+            <input id="es-pin" data-format="digits" type="text" inputmode="numeric" maxlength="6" placeholder="e.g. 411038" required>
+          </label>
+          <label for="es-state">State *
+            <select id="es-state" required></select>
+          </label>
+          <label for="es-city" style="grid-column:1/-1">City *
+            <input id="es-city" type="text" maxlength="60" autocomplete="address-level2" required>
+            <span class="hint" id="es-city-note"></span>
+          </label>
+          <div class="map-field" style="grid-column:1/-1">
+            <span>Where buyers can pick it up * <span class="hint">Only the area shows to buyers, not your exact spot.</span></span>
+            <div id="es-map"></div>
+          </div>
+        </div>
+        <div class="stack" style="gap:8px">
+          <div class="row">
+            <span style="font-weight:600;font-size:.88rem">Photos * <span class="hint" id="es-photo-count">0 of 10</span></span>
+            <label class="btn ghost small" for="es-photos" id="es-photo-btn">+ Add photos
+              <input id="es-photos" type="file" accept="image/*" multiple hidden>
+            </label>
+          </div>
+          <ul class="photo-grid" id="es-previews"></ul>
+          <p class="hint">The first photo is the cover. Photos are resized to save space.</p>
+        </div>
+        <div id="es-msg" class="msg" hidden></div>
+        <div class="row">
+          <span class="hint">* required</span>
+          <div class="row" style="gap:8px;margin-left:auto">
+            <button type="button" class="btn ghost" id="es-cancel">Cancel</button>
+            <button type="submit" class="btn eswap" id="es-save">🔁 Post on e-Swap</button>
+          </div>
+        </div>
+      </form>
     </section>
   </div>
 </main>
